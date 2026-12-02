@@ -3590,10 +3590,17 @@ app.post("/api/premium/admin/clients/:id/subscription-type", premiumAdmin, (req,
   const normalizedPhone = normalizePhone(client.phone);
   const targets = db.prepare("SELECT id,phone FROM premium_clients WHERE deleted=0 AND (active=1 OR id=?)")
     .all(id).filter(row => normalizePhone(row.phone) === normalizedPhone);
+  const targets = db.prepare("SELECT id,phone FROM premium_clients WHERE deleted=0")
+    .all().filter(row => row.id === id || (normalizedPhone && normalizePhone(row.phone) === normalizedPhone));
   let updated = 0;
   const setType = db.transaction(() => {
     for (const target of targets) {
       const subscription = premiumSubscription(target.id);
+      const subscription = premiumSubscription(target.id) || db.prepare(`
+        SELECT * FROM premium_subscriptions
+        WHERE client_id=?
+        ORDER BY id DESC LIMIT 1
+      `).get(target.id);
       if (!subscription) continue;
       db.prepare("UPDATE premium_subscriptions SET service_type=? WHERE id=?").run(serviceType,subscription.id);
       db.prepare("INSERT INTO premium_subscription_events(subscription_id,event_type,details) VALUES(?,?,?)")
