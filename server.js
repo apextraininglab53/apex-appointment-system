@@ -463,6 +463,11 @@ function isSlotInPast(
   );
 }
 
+function isWithinBookingCutoff(date, time) {
+  const appointmentMs = premiumAthensLocalToMs(date, time);
+  return !Number.isFinite(appointmentMs) || appointmentMs - Date.now() <= 2 * 60 * 60 * 1000;
+}
+
 
 /* =========================================================
    CUSTOMER NORMALIZATION
@@ -492,15 +497,7 @@ function normalizePhone(value) {
 
   }
 
-  if (
-    digits.startsWith("69") &&
-    digits.length === 10
-  ) {
-
-    digits =
-      "30" + digits;
-
-  }
+  if (digits.length === 10) digits = "30" + digits;
 
   return digits;
 }
@@ -891,6 +888,10 @@ app.get(
 
       }
 
+      if (isWithinBookingCutoff(row.date, row.time)) {
+        continue;
+      }
+
 
       const count =
         sameTimeCount(
@@ -1032,8 +1033,9 @@ app.post(
 
     // Public website bookings are checked against the Premium profile
     // by normalized phone number, so formatting differences do not matter.
+    const member = !isAdminBooking ? premiumFindClientByPhone(phone) : null;
+    const memberPackage = member ? premiumPackageServiceForPhone(phone) : {hasSubscription:false,serviceType:null};
     if (!isAdminBooking) {
-      const member = premiumFindClientByPhone(phone);
       if (member) {
         const state = premiumState(member.id);
         const latestSubscription = db.prepare(`
@@ -1103,6 +1105,19 @@ app.post(
               "Η συγκεκριμένη ώρα έχει ήδη περάσει."
             );
 
+          }
+
+          if (!isAdminBooking && isWithinBookingCutoff(slot.date, slot.time)) {
+            throw new Error("Οι κρατήσεις κλείνουν 2 ώρες πριν από την προπόνηση.");
+          }
+
+          if (memberPackage.hasSubscription) {
+            if (!memberPackage.serviceType) {
+              throw new Error("Ο τύπος υπηρεσίας του πακέτου σου δεν έχει οριστεί. Επικοινώνησε με τον διαχειριστή.");
+            }
+            if (slot.service !== memberPackage.serviceType) {
+              throw new Error("Το πακέτο σου δεν επιτρέπει κράτηση σε αυτή την υπηρεσία.");
+            }
           }
 
 
@@ -2094,7 +2109,8 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS premium_subscriptions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     client_id INTEGER NOT NULL REFERENCES premium_clients(id),
-    package_sessions INTEGER NOT NULL CHECK(package_sessions IN (8,12)),
+    package_sessions INTEGER NOT NULL CHECK(package_sessions IN (8,12,16,24)),
+    service_type TEXT CHECK(service_type IN ('Personal Training','Mini Group')),
     start_date TEXT NOT NULL,
     end_date TEXT NOT NULL,
     sessions_used_override INTEGER,
@@ -2176,6 +2192,49 @@ function premiumEnsureColumn(table, column, definition) {
 premiumEnsureColumn("premium_clients", "booking_name", "TEXT");
 premiumEnsureColumn("premium_clients", "deleted", "INTEGER NOT NULL DEFAULT 0");
 premiumEnsureColumn("premium_clients", "manual_name", "INTEGER NOT NULL DEFAULT 0");
+
+// Keep legacy subscription data and history while expanding package sizes and
+// storing the service category. Legacy categories remain NULL until Admin sets them.
+{
+  const subscriptionSchema = db.prepare(
+    "SELECT sql FROM sqlite_master WHERE type='table' AND name='premium_subscriptions'"
+  ).get()?.sql || "";
+  const compactSchema = subscriptionSchema.replace(/\s+/g, "").toLowerCase();
+  const columns = db.pragma("table_info(premium_subscriptions)");
+  const hasServiceType = columns.some(column => column.name === "service_type");
+  if (!compactSchema.includes("in(8,12,16,24)") || !hasServiceType) {
+    db.pragma("foreign_keys = OFF");
+    try {
+      const migrateSubscriptions = db.transaction(() => {
+        db.exec(`
+          CREATE TABLE premium_subscriptions_new (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            client_id INTEGER NOT NULL REFERENCES premium_clients(id),
+            package_sessions INTEGER NOT NULL CHECK(package_sessions IN (8,12,16,24)),
+            service_type TEXT CHECK(service_type IN ('Personal Training','Mini Group')),
+            start_date TEXT NOT NULL,
+            end_date TEXT NOT NULL,
+            sessions_used_override INTEGER,
+            active INTEGER NOT NULL DEFAULT 1,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+          )
+        `);
+        const serviceTypeSource = hasServiceType ? "service_type" : "NULL";
+        db.exec(`
+          INSERT INTO premium_subscriptions_new
+          (id,client_id,package_sessions,service_type,start_date,end_date,sessions_used_override,active,created_at)
+          SELECT id,client_id,package_sessions,${serviceTypeSource},start_date,end_date,sessions_used_override,active,created_at
+          FROM premium_subscriptions
+        `);
+        db.exec("DROP TABLE premium_subscriptions");
+        db.exec("ALTER TABLE premium_subscriptions_new RENAME TO premium_subscriptions");
+      });
+      migrateSubscriptions();
+    } finally {
+      db.pragma("foreign_keys = ON");
+    }
+  }
+}
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS premium_manual_attendance (
@@ -2636,6 +2695,41 @@ function premiumFindClientByPhone(phone) {
     )[0] || null;
 }
 
+function premiumPackageServiceForPhone(phone) {
+  const wantedPhone = normalizePhone(phone);
+  const profiles = db.prepare("SELECT id,phone FROM premium_clients WHERE deleted=0")
+    .all().filter(profile => normalizePhone(profile.phone) === wantedPhone);
+  const subscriptions = profiles.map(profile => premiumSubscription(profile.id)).filter(Boolean);
+  if (!subscriptions.length) return {hasSubscription:false,serviceType:null};
+  const serviceTypes = [...new Set(subscriptions.map(subscription => subscription.service_type || ""))];
+  return {
+    hasSubscription:true,
+    serviceType:serviceTypes.length === 1 && serviceTypes[0] ? serviceTypes[0] : null
+  };
+}
+
+app.post("/api/premium/booking/service-type", (req, res) => {
+  const phone = String(req.body?.phone || "").trim();
+  const name = normalizeName(req.body?.name || "");
+  if (!phone || !name) return res.json({recognized:false});
+
+  const wantedPhone = normalizePhone(phone);
+  const profiles = db.prepare(`
+    SELECT id,name,booking_name,phone FROM premium_clients WHERE deleted=0
+  `).all().filter(profile => normalizePhone(profile.phone) === wantedPhone);
+  const matched = profiles.some(profile =>
+    normalizeName(profile.name) === name || normalizeName(profile.booking_name) === name
+  );
+  if (!matched) return res.json({recognized:false});
+
+  const packageInfo = premiumPackageServiceForPhone(phone);
+  if (!packageInfo.hasSubscription) return res.json({recognized:false});
+  return res.json({
+    recognized:true,
+    service_type:packageInfo.serviceType
+  });
+});
+
 function premiumState(clientId) {
   const client = db.prepare("SELECT * FROM premium_clients WHERE id=?").get(clientId);
   const sub = premiumSubscription(clientId);
@@ -2735,6 +2829,12 @@ function premiumActiveClientAuth(req, res, next) {
           : "Η συνδρομή δεν είναι ενεργή.";
 
       return res.status(403).json({ error, reason });
+    }
+    if (!req.premiumState?.subscription?.service_type) {
+      return res.status(403).json({
+        error:"Ο τύπος υπηρεσίας του πακέτου δεν έχει οριστεί. Επικοινώνησε με τον διαχειριστή.",
+        reason:"SERVICE_UNSET"
+      });
     }
     next();
   });
@@ -2913,6 +3013,9 @@ app.get("/api/premium/booking/slots", premiumActiveClientAuth, (req, res) => {
   if (!date || !SERVICES.includes(service)) {
     return res.status(400).json({ error: "Μη έγκυρη ημερομηνία ή υπηρεσία." });
   }
+  if (service !== req.premiumState.subscription.service_type) {
+    return res.status(403).json({error:"Το πακέτο σου δεν επιτρέπει κράτηση σε αυτή την υπηρεσία."});
+  }
 
   const rows = db.prepare(`
     SELECT s.id, s.date, s.time, s.service
@@ -2924,7 +3027,7 @@ app.get("/api/premium/booking/slots", premiumActiveClientAuth, (req, res) => {
   const result = [];
 
   for (const row of rows) {
-    if (isSlotInPast(row.date, row.time)) continue;
+    if (isSlotInPast(row.date, row.time) || isWithinBookingCutoff(row.date, row.time)) continue;
 
     const count = sameTimeCount(row.date, row.time);
 
@@ -2987,9 +3090,14 @@ app.post("/api/premium/booking/book", premiumActiveClientAuth, (req, res) => {
 
       if (!slot) throw new Error("Η ώρα δεν υπάρχει.");
       if (isSlotInPast(slot.date, slot.time)) throw new Error("Η συγκεκριμένη ώρα έχει ήδη περάσει.");
+      if (isWithinBookingCutoff(slot.date, slot.time)) throw new Error("Οι κρατήσεις κλείνουν 2 ώρες πριν από την προπόνηση.");
+
+      const subscription = premiumSubscription(client.id);
+      if (!subscription?.service_type) throw new Error("Ο τύπος υπηρεσίας του πακέτου σου δεν έχει οριστεί. Επικοινώνησε με τον διαχειριστή.");
+      if (slot.service !== subscription.service_type) throw new Error("Το πακέτο σου δεν επιτρέπει κράτηση σε αυτή την υπηρεσία.");
 
       const state = premiumState(client.id);
-      const sub = premiumSubscription(client.id);
+      const sub = subscription;
 
       if (state.active && sub) {
         const capacity = premiumBookingCapacity(client.id);
@@ -3401,9 +3509,10 @@ app.post("/api/premium/admin/clients/:id/delete", premiumAdmin, (req,res) => {
 app.post("/api/premium/admin/clients/:id/subscription", premiumAdmin, (req,res) => {
   const id = Number(req.params.id);
   const sessions = Number(req.body?.package_sessions);
+  const serviceType = String(req.body?.service_type || "").trim();
   const start = String(req.body?.start_date || "");
   const end = String(req.body?.end_date || "");
-  if (![8,12].includes(sessions) || !start || !end) return res.status(400).json({error:"Βάλε 8 ή 12 συνεδρίες και ημερομηνίες."});
+  if (![8,12,16,24].includes(sessions) || !SERVICES.includes(serviceType) || !start || !end) return res.status(400).json({error:"Επίλεξε υπηρεσία, πακέτο 8/12/16/24 συνεδριών και ημερομηνίες."});
   if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end) || start > end) {
     return res.status(400).json({error:"Οι ημερομηνίες δεν είναι σωστές."});
   }
@@ -3423,20 +3532,47 @@ app.post("/api/premium/admin/clients/:id/subscription", premiumAdmin, (req,res) 
     for (const target of targets) {
       db.prepare("UPDATE premium_subscriptions SET active=0 WHERE client_id=?").run(target.id);
       const info = db.prepare(`
-        INSERT INTO premium_subscriptions(client_id,package_sessions,start_date,end_date)
-        VALUES(?,?,?,?)
-      `).run(target.id,sessions,start,end);
+        INSERT INTO premium_subscriptions(client_id,package_sessions,service_type,start_date,end_date)
+        VALUES(?,?,?,?,?)
+      `).run(target.id,sessions,serviceType,start,end);
 
       db.prepare("INSERT INTO premium_subscription_events(subscription_id,event_type,details) VALUES(?,?,?)")
-        .run(info.lastInsertRowid,"RENEWAL",JSON.stringify({sessions,start,end,phone_group:true}));
+        .run(info.lastInsertRowid,"RENEWAL",JSON.stringify({sessions,service_type:serviceType,start,end,phone_group:true}));
       db.prepare("UPDATE premium_clients SET active=1,updated_at=CURRENT_TIMESTAMP WHERE id=?").run(target.id);
       db.prepare("INSERT INTO premium_audit(admin_action,target_type,target_id,details) VALUES(?,?,?,?)")
-        .run("RENEW_SUBSCRIPTION","client",String(target.id),JSON.stringify({sessions,start,end,phone_group:true}));
+        .run("RENEW_SUBSCRIPTION","client",String(target.id),JSON.stringify({sessions,service_type:serviceType,start,end,phone_group:true}));
     }
   });
   renewAll();
 
   res.json({ok:true,renewed_profiles:targets.length});
+});
+
+app.post("/api/premium/admin/clients/:id/subscription-type", premiumAdmin, (req,res) => {
+  const id = Number(req.params.id);
+  const serviceType = String(req.body?.service_type || "").trim();
+  if (!SERVICES.includes(serviceType)) return res.status(400).json({error:"Διάλεξε Personal Training ή Mini Group."});
+  const client = db.prepare("SELECT id,phone FROM premium_clients WHERE id=? AND deleted=0").get(id);
+  if (!client) return res.status(404).json({error:"Πελάτης δεν βρέθηκε."});
+  const normalizedPhone = normalizePhone(client.phone);
+  const targets = db.prepare("SELECT id,phone FROM premium_clients WHERE deleted=0 AND (active=1 OR id=?)")
+    .all(id).filter(row => normalizePhone(row.phone) === normalizedPhone);
+  let updated = 0;
+  const setType = db.transaction(() => {
+    for (const target of targets) {
+      const subscription = premiumSubscription(target.id);
+      if (!subscription) continue;
+      db.prepare("UPDATE premium_subscriptions SET service_type=? WHERE id=?").run(serviceType,subscription.id);
+      db.prepare("INSERT INTO premium_subscription_events(subscription_id,event_type,details) VALUES(?,?,?)")
+        .run(subscription.id,"SERVICE_TYPE_UPDATED",JSON.stringify({service_type:serviceType}));
+      db.prepare("INSERT INTO premium_audit(admin_action,target_type,target_id,details) VALUES(?,?,?,?)")
+        .run("UPDATE_SUBSCRIPTION_SERVICE","client",String(target.id),JSON.stringify({service_type:serviceType}));
+      updated++;
+    }
+  });
+  setType();
+  if (!updated) return res.status(404).json({error:"Δεν βρέθηκε συνδρομή για αυτό το τηλέφωνο."});
+  res.json({ok:true,updated_profiles:updated,message:"Ο τύπος υπηρεσίας αποθηκεύτηκε."});
 });
 
 app.post("/api/premium/admin/clients/:id/correct", premiumAdmin, (req,res) => {
