@@ -2119,8 +2119,8 @@
 
 
           <div class="booking-note">
-            Οι αλλαγές/ακυρώσεις δεν επιτρέπονται
-            εντός 24 ωρών πριν από την προπόνηση.
+            Οι νέες κρατήσεις κλείνουν 2 ώρες πριν από την προπόνηση.
+            Η ακύρωση κλειδώνει 3 ώρες πριν και ακυρώσεις μέσα σε 24 ώρες χρεώνονται.
           </div>
 
         </div>
@@ -2191,6 +2191,11 @@
     ========================= */
 
     let selectedSlot = null;
+    let packageLookupTimer = null;
+    let packageLookupSequence = 0;
+    let packageLookupPending = false;
+    let packageServiceMissing = false;
+    let packageServiceType = "";
 
 
     /* =========================
@@ -2278,6 +2283,101 @@
 
     }
 
+    function setServiceOptionsForPackage(serviceType=""){
+      Array.from(serviceEl.options).forEach(option => {
+        option.hidden = Boolean(serviceType) && option.value !== serviceType;
+      });
+      serviceEl.disabled = Boolean(serviceType);
+      if(serviceType) serviceEl.value = serviceType;
+    }
+
+    async function refreshPackageService(){
+      const name = nameEl.value.trim();
+      const phone = phoneEl.value.trim();
+      const requestId = ++packageLookupSequence;
+
+      if(!name || !phone){
+        packageLookupPending = false;
+        packageServiceMissing = false;
+        packageServiceType = "";
+        setServiceOptionsForPackage();
+        await loadSlots();
+        return;
+      }
+
+      packageLookupPending = true;
+      packageServiceMissing = false;
+      selectedSlot = null;
+      submitEl.disabled = true;
+      slotsEl.innerHTML = "";
+      clearMessage();
+
+      try{
+        const response = await fetch("/api/premium/booking/service-type", {
+          method:"POST",
+          headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({name,phone})
+        });
+        const data = await response.json();
+        if(requestId !== packageLookupSequence) return;
+
+        packageLookupPending = false;
+        if(data.recognized && data.service_type){
+          packageServiceType = data.service_type;
+          setServiceOptionsForPackage(packageServiceType);
+          showMessage("Το πακέτο σου επιτρέπει μόνο " + packageServiceType + ".");
+          await loadSlots();
+          return;
+        }
+
+        if(data.recognized){
+          packageServiceType = "";
+          packageServiceMissing = true;
+          setServiceOptionsForPackage("__none__");
+          slotsEl.innerHTML = "";
+          showMessage("Δεν έχει οριστεί ο τύπος υπηρεσίας του πακέτου σου. Επικοινώνησε με τον διαχειριστή.", "error");
+          return;
+        }
+
+        packageServiceType = "";
+        packageServiceMissing = false;
+        setServiceOptionsForPackage();
+        clearMessage();
+        await loadSlots();
+      }catch(error){
+        if(requestId !== packageLookupSequence) return;
+        packageLookupPending = false;
+        packageServiceType = "";
+        packageServiceMissing = false;
+        setServiceOptionsForPackage();
+        showMessage("Δεν μπόρεσα να επιβεβαιώσω τον τύπο πακέτου. Η κράτηση θα ελεγχθεί ξανά πριν καταχωρηθεί.", "error");
+        await loadSlots();
+      }
+    }
+
+    function schedulePackageServiceLookup(){
+      clearTimeout(packageLookupTimer);
+      packageLookupSequence++;
+      const name = nameEl.value.trim();
+      const phone = phoneEl.value.trim();
+      if(!name || !phone){
+        packageLookupPending = false;
+        packageServiceMissing = false;
+        packageServiceType = "";
+        setServiceOptionsForPackage();
+        loadSlots();
+        return;
+      }
+      packageLookupPending = true;
+      packageServiceMissing = false;
+      packageServiceType = "";
+      setServiceOptionsForPackage("__checking__");
+      selectedSlot = null;
+      submitEl.disabled = true;
+      slotsEl.innerHTML = "";
+      packageLookupTimer = setTimeout(refreshPackageService, 400);
+    }
+
 
     /* =========================
        SERVICE SELECTION
@@ -2312,6 +2412,15 @@
         "";
 
       clearMessage();
+
+      if(packageLookupPending){
+        slotsEl.innerHTML = "<div style='grid-column:1/-1;color:#71899d;padding:12px 0;'>Έλεγχος τύπου πακέτου...</div>";
+        return;
+      }
+      if(packageServiceMissing){
+        submitEl.disabled = true;
+        return;
+      }
 
 
       if(!dateEl.value){
@@ -2526,6 +2635,13 @@
       "change",
       loadSlots
     );
+
+    nameEl.addEventListener("input", schedulePackageServiceLookup);
+    phoneEl.addEventListener("input", schedulePackageServiceLookup);
+    nameEl.addEventListener("change", schedulePackageServiceLookup);
+    phoneEl.addEventListener("change", schedulePackageServiceLookup);
+    nameEl.addEventListener("blur", schedulePackageServiceLookup);
+    phoneEl.addEventListener("blur", schedulePackageServiceLookup);
 
 
     /* =========================
