@@ -2332,7 +2332,6 @@
         if(data.recognized && data.service_type){
           packageServiceType = data.service_type;
           setServiceOptionsForPackage(packageServiceType);
-          showMessage("Το πακέτο σου επιτρέπει μόνο " + packageServiceType + ".");
           await loadSlots();
           return;
         }
@@ -2357,8 +2356,8 @@
         packageServiceType = "";
         packageServiceMissing = false;
         setServiceOptionsForPackage();
-        showMessage("Δεν μπόρεσα να επιβεβαιώσω τον τύπο πακέτου. Η κράτηση θα ελεγχθεί ξανά πριν καταχωρηθεί.", "error");
         await loadSlots();
+        showMessage("Δεν μπόρεσα να επιβεβαιώσω τον τύπο πακέτου. Η κράτηση θα ελεγχθεί ξανά πριν καταχωρηθεί.", "error");
       }
     }
 
