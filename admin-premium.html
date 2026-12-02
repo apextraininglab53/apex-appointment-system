@@ -72,6 +72,7 @@ button:hover:not(:disabled){border-color:#4c85bb;background:#142230}button:disab
 .modal{align-items:center;padding:24px;background:rgba(2,6,10,.78);backdrop-filter:blur(8px)}.sheet{width:min(980px,100%);max-height:92vh;padding:24px;background:linear-gradient(145deg,#111a24,#0c1219);border-color:#344758;border-radius:22px;box-shadow:0 28px 90px rgba(0,0,0,.6)}.sheet>button:first-child{position:sticky;top:0;z-index:2;width:auto;background:#182635;border-color:#344d63}.sheet h2{font-size:26px;letter-spacing:.02em}.sheet h3{margin:0 0 12px;color:#eaf3fb;font-size:16px;letter-spacing:.04em}.sheet .card{background:linear-gradient(145deg,#101a24,#0c131b);border-color:#2a3d4d}
 .row{border-bottom-color:#253746}.cols{gap:12px}
 .login{margin:10vh auto;max-width:450px}.login h2{font-size:24px}.login #status{padding-top:12px;border-top:1px solid #223443}
+.service-type-card{border-color:#32648c;background:linear-gradient(145deg,#102033,#0c131b)}.service-type-card h3{color:#9bcfff}.service-type-card .cols{grid-template-columns:minmax(0,1fr) auto;align-items:center}.service-type-card select:disabled,.service-type-card button:disabled{opacity:.5;cursor:not-allowed}
 :focus-visible{outline:2px solid #7dbaff;outline-offset:3px}
 @media(max-width:1050px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:800px){.wrap{padding:12px}.card{margin:11px 0;padding:16px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.toolbar>input{width:100%;flex-basis:auto}.toolbar>button{width:100%}.modal{align-items:flex-end;padding:6px}.sheet{max-height:95vh;padding:16px 14px 20px;border-radius:22px 22px 0 0}.sheet h2{font-size:22px}}
@@ -445,6 +446,20 @@ async function openClient(id) {
         <button type="button" id="deleteClientBtn" style="margin-top:10px;border-color:#633;color:#ffb3b3">ΔΙΑΓΡΑΦΗ ΜΕΛΟΥΣ</button>
       </div>
 
+      <div class="card service-type-card">
+        <h3>ΟΡΙΣΕ ΤΥΠΟ ΠΑΚΕΤΟΥ</h3>
+        <p class="muted">Επίλεξε εσύ αν το μέλος ανήκει σε Personal Training ή Mini Group. Η επιλογή εφαρμόζεται στην τρέχουσα ή, αν δεν υπάρχει, στην τελευταία καταχωρημένη συνδρομή και στους ενεργούς λογαριασμούς με το ίδιο τηλέφωνο.</p>
+        <div class="cols">
+          <select id="existingServiceType" ${d.subscription || d.subscription_history?.length ? "" : "disabled"}>
+            <option value="" ${d.subscription?.service_type || d.subscription_history?.[0]?.service_type ? "" : "selected"}>Επίλεξε τύπο πακέτου</option>
+            <option value="Mini Group" ${(d.subscription?.service_type || d.subscription_history?.[0]?.service_type) === "Mini Group" ? "selected" : ""}>Mini Group</option>
+            <option value="Personal Training" ${(d.subscription?.service_type || d.subscription_history?.[0]?.service_type) === "Personal Training" ? "selected" : ""}>Personal Training</option>
+          </select>
+          <button type="button" class="primary" id="saveServiceTypeBtn" ${d.subscription || d.subscription_history?.length ? "" : "disabled"}>ΑΠΟΘΗΚΕΥΣΗ ΤΥΠΟΥ</button>
+        </div>
+        ${d.subscription || d.subscription_history?.length ? "" : '<p class="muted">Δεν υπάρχει συνδρομή για αυτό το μέλος. Κάνε πρώτα ανανέωση πακέτου για να ορίσεις τύπο.</p>'}
+      </div>
+
       <div class="card">
         <h3>ΠΡΟΣΘΗΚΗ ΕΠΙΣΚΕΨΗΣ ΧΩΡΙΣ BOOKING</h3>
         <p class="muted">Για όταν ο πελάτης ήρθε χωρίς ραντεβού. Η ημερομηνία είναι υποχρεωτική και η παρουσία μετράει ως χρησιμοποιημένη συνεδρία.</p>
@@ -471,14 +486,6 @@ async function openClient(id) {
           <div class="row"><span>Λήξη</span><b>${d.subscription.end_date}</b></div>
           <div class="row"><span>Χρήση από booking</span><b>${d.subscription.used}</b></div>
           <div class="row"><span>Υπόλοιπο</span><b>${d.subscription.remaining}</b></div>
-          <div class="cols" style="margin-top:12px">
-            <select id="existingServiceType">
-              <option value="" ${d.subscription.service_type ? "" : "selected"}>Επίλεξε υπηρεσία</option>
-              <option value="Mini Group" ${d.subscription.service_type === "Mini Group" ? "selected" : ""}>Mini Group</option>
-              <option value="Personal Training" ${d.subscription.service_type === "Personal Training" ? "selected" : ""}>Personal Training</option>
-            </select>
-            <button type="button" id="saveServiceTypeBtn">ΑΠΟΘΗΚΕΥΣΗ ΥΠΗΡΕΣΙΑΣ</button>
-          </div>
         ` : "Δεν υπάρχει ενεργή συνδρομή."}
       </div>
 
