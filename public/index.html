@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-    <html lang="en">
+    <html lang="el">
     <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#05080c">
 
     <title>APEX Training Lab | Heraklion</title>
 
@@ -2014,6 +2015,9 @@
           <div
             id="message"
             class="message"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
           ></div>
 
 
@@ -2065,6 +2069,9 @@
           <div
             id="slots"
             class="slots"
+            role="region"
+            aria-label="Διαθέσιμες ώρες"
+            aria-live="polite"
           ></div>
 
 
@@ -2408,10 +2415,7 @@
       submitEl.disabled =
         true;
 
-      slotsEl.innerHTML =
-        "";
-
-      clearMessage();
+      slotsEl.innerHTML = "";
 
       if(packageLookupPending){
         slotsEl.innerHTML = "<div style='grid-column:1/-1;color:#71899d;padding:12px 0;'>Έλεγχος τύπου πακέτου...</div>";
@@ -2422,6 +2426,7 @@
         return;
       }
 
+      clearMessage();
 
       if(!dateEl.value){
 
