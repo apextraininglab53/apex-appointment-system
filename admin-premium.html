@@ -85,35 +85,28 @@ button:active{transform:scale(.98)}
       <input id="search" placeholder="Αναζήτηση πελάτη / τηλέφωνο">
       <button type="button" id="refreshClientsBtn">ΑΝΑΝΕΩΣΗ ΠΕΛΑΤΩΝ</button>
       <button type="button" id="programsBtn">ΠΡΟΓΡΑΜΜΑΤΑ</button>
-      <button type="button" id="allBookingsBtn">ΟΛΕΣ ΟΙ ΚΡΑΤΗΣΕΙΣ</button>
     </div>
-  </div>
-
-  <div class="card hidden" id="allBookingsPanel">
-    <h2>Ιστορικό όλων των κρατήσεων</h2>
-    <p class="muted">Προβολή μόνο — δεν αλλάζει κρατήσεις, συνδρομές ή υπόλοιπα προπονήσεων.</p>
-    <div class="cols">
-      <input id="bookingSearch" placeholder="Όνομα, τηλέφωνο, υπηρεσία ή ημερομηνία">
-      <select id="bookingAction">
-        <option value="">Όλες οι καταχωρίσεις</option>
-        <option value="BOOKED">Κρατήσεις</option>
-        <option value="CANCELLED">Ακυρώσεις</option>
-      </select>
-      <label>Από ημερομηνία<input id="bookingFrom" type="date"></label>
-      <label>Έως ημερομηνία<input id="bookingTo" type="date"></label>
-    </div>
-    <div class="toolbar" style="margin-top:10px">
-      <button type="button" class="primary" id="searchBookingsBtn">ΑΝΑΖΗΤΗΣΗ</button>
-      <button type="button" id="clearBookingFiltersBtn">ΚΑΘΑΡΙΣΜΟΣ ΦΙΛΤΡΩΝ</button>
-      <button type="button" id="closeBookingsBtn">ΚΛΕΙΣΙΜΟ ΙΣΤΟΡΙΚΟΥ</button>
-    </div>
-    <div id="bookingHistorySummary" class="notice">Φόρτωση ιστορικού…</div>
-    <div id="allBookingsList"></div>
   </div>
 
   <div class="card">
     <button type="button" class="sectionBtn" id="clientsBtn">ΠΕΛΑΤΕΣ</button>
     <div id="clients" class="clients" style="margin-top:12px"></div>
+  </div>
+
+  <div class="card">
+    <button type="button" class="sectionBtn" id="lowClientsBtn">ΑΠΟ 2 ΚΑΙ ΚΑΤΩ</button>
+    <p class="muted" style="margin:10px 0 0">Αυτόματη λίστα πελατών με 2, 1 ή 0 προπονήσεις υπόλοιπο.</p>
+    <div id="lowClients" class="clients" style="margin-top:12px"></div>
+  </div>
+
+  <div class="card">
+    <button type="button" class="sectionBtn" id="activeMembersBtn">ΕΝΕΡΓΑ ΜΕΛΗ</button>
+    <div id="activeMembers" class="clients" style="margin-top:12px"></div>
+  </div>
+
+  <div class="card">
+    <button type="button" class="sectionBtn" id="expiredMembersBtn">ΛΗΓΜΕΝΕΣ ΣΥΝΔΡΟΜΕΣ</button>
+    <div id="expiredMembers" class="clients" style="margin-top:12px"></div>
   </div>
 
   <div class="card">
@@ -251,11 +244,91 @@ async function refresh() {
 }
 
 function phoneKey(phone) {
-  return String(phone || "").replace(/\D/g, "");
+  const digits = String(phone || "").replace(/\D/g, "");
+  // Treat Greek numbers with +30 and the same local number without +30 as identical.
+  return digits.startsWith("30") && digits.length === 12 ? digits.slice(2) : digits;
 }
 
 function toggleCustomerFolder(el) {
   el.classList.toggle("open");
+}
+
+function renderLowClients(allRows) {
+  const eligible = (Array.isArray(allRows) ? allRows : []).filter(c => {
+    const sub = c && c.subscription;
+    if (!sub) return false;
+    const remaining = Number(sub.remaining ?? 0);
+    return Number.isFinite(remaining) && remaining <= 2;
+  });
+  const groups = new Map();
+  for (const c of eligible) {
+    const key = phoneKey(c.phone) || ("client-" + c.id);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(c);
+  }
+  const rows = [...groups.values()].sort((a, b) => {
+    const ar = Math.min(...a.map(c => Number(c.subscription?.remaining ?? 0)));
+    const br = Math.min(...b.map(c => Number(c.subscription?.remaining ?? 0)));
+    return ar - br || String(canonicalMember(a)?.name || "").localeCompare(String(canonicalMember(b)?.name || ""), "el");
+  });
+
+  const target = $("lowClients");
+  if (!target) return;
+  target.innerHTML = rows.map(group => {
+    const member = canonicalMember(group);
+    const c = [...group].sort((a,b) => Number(a.subscription?.remaining ?? 0) - Number(b.subscription?.remaining ?? 0))[0];
+    const sub = c.subscription;
+    const remaining = Number(sub.remaining ?? 0);
+    const endDate = sub.end_date ? ` • Λήξη: ${esc(sub.end_date)}` : "";
+    const status = remaining <= 0 ? "ΕΞΑΝΤΛΗΘΗΚΑΝ" : `ΜΕΝΟΥΝ ${remaining}`;
+    return `<div class="client" data-low-client-id="${Number(c.id)}">
+      <div style="font-weight:900">${esc(member?.name || "Χωρίς όνομα")}</div>
+      <div class="muted" style="font-size:12px;margin-top:5px">${esc(member?.phone || "Χωρίς τηλέφωνο")}${endDate}</div>
+      <div style="margin-top:8px"><span class="tag">${status}</span></div>
+    </div>`;
+  }).join("") || `<div class="notice">Δεν υπάρχουν πελάτες με 2 ή λιγότερες προπονήσεις.</div>`;
+}
+
+function canonicalMember(group) {
+  return group.find(c => c.manual_name) || [...group].sort((a, b) => Number(a.id) - Number(b.id))[0];
+}
+
+function renderSubscriptionLists(allRows) {
+  const today = localToday();
+  const clients = Array.isArray(allRows) ? allRows : [];
+  const groups = new Map();
+  for (const c of clients) {
+    const key = phoneKey(c.phone) || ("client-" + c.id);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(c);
+  }
+  const render = (rows, emptyText, expired=false) => rows.map(group => {
+    const member = canonicalMember(group);
+    const subscriptions = group.filter(x => x?.subscription?.end_date && (expired
+      ? String(x.subscription.end_date) < today
+      : String(x.subscription.end_date) >= today));
+    const c = subscriptions.sort((a,b) => String(a.subscription.end_date).localeCompare(String(b.subscription.end_date)))[0];
+    const sub = c.subscription;
+    return `<div class="client" data-subscription-client-id="${Number(c.id)}">
+      <div style="font-weight:900">${esc(member?.name || "Χωρίς όνομα")}</div>
+      <div class="muted" style="font-size:12px;margin-top:5px">${esc(member?.phone || "Χωρίς τηλέφωνο")}</div>
+      <div style="margin-top:8px"><span class="tag">Λήξη ${esc(sub.end_date)}</span><span class="tag">Υπόλοιπο ${esc(sub.remaining ?? 0)}</span></div>
+    </div>`;
+  }).join("") || `<div class="notice">${emptyText}</div>`;
+
+  $("activeMembers").innerHTML = render(
+    [...groups.values()].filter(group => group.some(c => c.subscription?.end_date && String(c.subscription.end_date) >= today))
+      .sort((a,b) => String(a.find(c => c.subscription?.end_date && String(c.subscription.end_date) >= today)?.subscription.end_date || "")
+        .localeCompare(String(b.find(c => c.subscription?.end_date && String(c.subscription.end_date) >= today)?.subscription.end_date || ""))),
+    "Δεν υπάρχουν ενεργά μέλη."
+  );
+  $("expiredMembers").innerHTML = render(
+    [...groups.values()].filter(group => !group.some(c => c.subscription?.end_date && String(c.subscription.end_date) >= today) &&
+      group.some(c => c.subscription?.end_date && String(c.subscription.end_date) < today))
+      .sort((a,b) => String(b.find(c => c.subscription?.end_date)?.subscription.end_date || "")
+        .localeCompare(String(a.find(c => c.subscription?.end_date)?.subscription.end_date || ""))),
+    "Δεν υπάρχουν μέλη με ληγμένη συνδρομή.", true
+  );
 }
 
 async function loadClients() {
@@ -264,81 +337,60 @@ async function loadClients() {
     // Load the full customer list so that a search by one name never hides
     // the other customers that share the same mobile number.
     const allRows = await api("/api/premium/admin/clients");
-    const rows = q
-      ? allRows.filter(c =>
-          String(c.name || "").toLowerCase().includes(q) ||
-          String(c.phone || "").toLowerCase().includes(q)
-        )
-      : allRows;
+    renderLowClients(allRows);
+    renderSubscriptionLists(allRows);
+    const groups = new Map();
+    for (const c of allRows) {
+      const key = phoneKey(c.phone) || ("client-" + c.id);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(c);
+    }
 
-    $("clients").innerHTML = rows.map(c => {
-      const s = c.subscription;
-      const rem = s?.remaining ?? 0;
-      return `<div class="client" style="cursor:default">
-        <div class="folder-title">${esc(c.name || "Χωρίς όνομα")}</div>
-        <div class="folder-phone">${esc(c.phone || "Χωρίς τηλέφωνο")}</div>
-        <div class="folder-customer-meta">${esc(c.email || "")}
-          ${s ? ` • ${s.package_sessions} συνεδρίες • Υπόλοιπο ${rem}` : " • Χωρίς συνδρομή"}
+    const matchingGroups = [...groups.values()].filter(group => !q || group.some(c =>
+      String(c.name || "").toLowerCase().includes(q) || String(c.phone || "").toLowerCase().includes(q)
+    ));
+
+    const sortedGroups = matchingGroups.sort((a,b) =>
+      String(canonicalMember(a)?.name || "").localeCompare(String(canonicalMember(b)?.name || ""), "el")
+    );
+
+    $("clients").innerHTML = sortedGroups.map(group => {
+      const phone = group[0]?.phone || "Χωρίς τηλέφωνο";
+      const folderId = "folder-" + phoneKey(phone) + "-" + group[0].id;
+      // Show one canonical name per phone: the Admin-designated name, or the earliest profile.
+      const designated = canonicalMember(group);
+      const folderTitle = String(designated?.name || "Χωρίς όνομα").trim();
+      const folderSubtitle = designated
+        ? `<div class="folder-phone">${esc(phone)} • Όνομα κρατήσεων: ${esc(designated.name)}</div>`
+        : `<div class="folder-phone">${esc(phone)}</div>`;
+      const names = group.map(c => {
+        const s = c.subscription;
+        const rem = s?.remaining ?? 0;
+        return `<div class="folder-customer" data-client-id="${c.id}">
+          <div class="folder-customer-name">${esc(c.name)}</div>
+          <div class="folder-customer-meta">${esc(c.email || "")}
+            ${s ? ` • ${s.package_sessions} συνεδρίες • Υπόλοιπο ${rem}` : " • Χωρίς συνδρομή"}
+          </div>
+        </div>`;
+      }).join("");
+
+      return `<div class="customer-folder" id="${esc(folderId)}">
+        <div class="customer-folder-head" data-folder-head="1">
+          <div class="folder-left">
+            <span class="folder-icon">📁</span>
+            <div>
+              <div class="folder-title">${esc(folderTitle || "Χωρίς όνομα")}</div>
+              ${folderSubtitle}
+            </div>
+          </div>
+          <span class="folder-count">${group.length} ${group.length === 1 ? "όνομα" : "ονόματα"}</span>
         </div>
-        <div class="toolbar" style="margin-top:10px">
-          <button type="button" class="primary openClientBtn" data-client-id="${c.id}">ΑΝΟΙΓΜΑ ΦΑΚΕΛΟΥ</button>
-          <button type="button" class="deleteClientBtn" data-client-id="${c.id}">ΔΙΑΓΡΑΦΗ ΟΝΟΜΑΤΟΣ</button>
-        </div>
+        <div class="customer-folder-body">${names}</div>
       </div>`;
     }).join("") || `<div class="notice">Δεν βρέθηκαν πελάτες.</div>`;
   } catch(e) {
     showError(e.message);
   }
-}
-
-async function loadAllBookings() {
-  const panel = $("allBookingsPanel");
-  panel.classList.remove("hidden");
-  $("bookingHistorySummary").textContent = "Φόρτωση ιστορικού…";
-  $("allBookingsList").innerHTML = "";
-  try {
-    const params = new URLSearchParams();
-    const q = $("bookingSearch").value.trim();
-    const from = $("bookingFrom").value;
-    const to = $("bookingTo").value;
-    const action = $("bookingAction").value;
-    if (q) params.set("q", q);
-    if (from) params.set("from", from);
-    if (to) params.set("to", to);
-    if (action) params.set("action", action);
-
-    const result = await api("/api/premium/admin/all-bookings" + (params.size ? "?" + params.toString() : ""));
-    const rows = result.bookings || [];
-    $("bookingHistorySummary").textContent =
-      `Βρέθηκαν ${result.total} καταχωρίσεις ιστορικού` +
-      (result.earliestRecord ? ` • Παλαιότερη καταχώριση: ${result.earliestRecord}` : "") +
-      ". Οι ακυρώσεις εμφανίζονται ξεχωριστά και δεν αφαιρούν/προσθέτουν προπονήσεις.";
-    $("allBookingsList").innerHTML = rows.map(row => `
-      <div class="row">
-        <span>
-          <b>${esc(row.date)} ${esc(row.time || "")}</b><br>
-          ${esc(row.name)}<br>
-          <small class="muted">${esc(row.phone)} • ${esc(row.service || "")}</small><br>
-          <small class="muted">Καταχώριση: ${esc(row.created_at || "")}</small>
-        </span>
-        <span style="text-align:right">
-          <b>${row.action === "CANCELLED" ? "ΑΚΥΡΩΘΗΚΕ" : "ΚΡΑΤΗΣΗ"}</b><br>
-          <small class="muted">ID ${esc(row.booking_id ?? "—")}</small>
-        </span>
-      </div>
-    `).join("") || `<div class="notice">Δεν βρέθηκαν καταχωρίσεις με αυτά τα φίλτρα.</div>`;
-  } catch (e) {
-    $("bookingHistorySummary").textContent = "Δεν ήταν δυνατή η φόρτωση του ιστορικού.";
-    $("allBookingsList").innerHTML = `<div class="error" style="display:block">${esc(e.message)}</div>`;
-  }
-}
-
-function clearBookingFilters() {
-  $("bookingSearch").value = "";
-  $("bookingFrom").value = "";
-  $("bookingTo").value = "";
-  $("bookingAction").value = "";
-  loadAllBookings();
 }
 
 async function loadPrograms() {
@@ -348,26 +400,6 @@ async function loadPrograms() {
       `<div class="row"><span>${esc(p.name)}</span><span>${p.days_per_week} ημέρες</span></div>`
     ).join("") || `<div class="notice">Δεν υπάρχουν προγράμματα.</div>`;
   } catch(e) {
-    showError(e.message);
-  }
-}
-
-async function deleteClient(id) {
-  const client = (await api("/api/premium/admin/clients")).find(c => Number(c.id) === Number(id));
-  if (!client) {
-    showError("Ο πελάτης δεν βρέθηκε.");
-    return;
-  }
-  const confirmed = confirm(
-    `Να αφαιρεθεί το όνομα «${client.name}» από τη λίστα Premium Admin;\\n\\n` +
-    "Η ενέργεια δεν διαγράφει κρατήσεις, ιστορικό, συνδρομές ή υπόλοιπα προπονήσεων."
-  );
-  if (!confirmed) return;
-  try {
-    const result = await api("/api/premium/admin/clients/" + id + "/delete", {method:"POST"});
-    showOk(result.message || "Το όνομα αφαιρέθηκε από τη λίστα.");
-    await refresh();
-  } catch (e) {
     showError(e.message);
   }
 }
@@ -386,6 +418,7 @@ async function openClient(id) {
         <label class="muted">Ονοματεπώνυμο</label>
         <input id="clientNameEdit" type="text" value="${esc(d.client.name)}" autocomplete="name">
         <button type="button" class="primary" id="renameBtn" style="margin-top:10px">ΑΠΟΘΗΚΕΥΣΗ ΟΝΟΜΑΤΟΣ</button>
+        <button type="button" id="deleteClientBtn" style="margin-top:10px;border-color:#633;color:#ffb3b3">ΔΙΑΓΡΑΦΗ ΜΕΛΟΥΣ</button>
       </div>
 
       <div class="card">
@@ -409,17 +442,27 @@ async function openClient(id) {
         <h3>Συνδρομή</h3>
         ${d.subscription ? `
           <div class="row"><span>Πακέτο</span><b>${d.subscription.package_sessions}</b></div>
+          <div class="row"><span>Υπηρεσία πακέτου</span><b>${esc(d.subscription.service_type || "Δεν έχει οριστεί")}</b></div>
           <div class="row"><span>Έναρξη</span><b>${d.subscription.start_date}</b></div>
           <div class="row"><span>Λήξη</span><b>${d.subscription.end_date}</b></div>
           <div class="row"><span>Χρήση από booking</span><b>${d.subscription.used}</b></div>
           <div class="row"><span>Υπόλοιπο</span><b>${d.subscription.remaining}</b></div>
+          <div class="cols" style="margin-top:12px">
+            <select id="existingServiceType">
+              <option value="" ${d.subscription.service_type ? "" : "selected"}>Επίλεξε υπηρεσία</option>
+              <option value="Mini Group" ${d.subscription.service_type === "Mini Group" ? "selected" : ""}>Mini Group</option>
+              <option value="Personal Training" ${d.subscription.service_type === "Personal Training" ? "selected" : ""}>Personal Training</option>
+            </select>
+            <button type="button" id="saveServiceTypeBtn">ΑΠΟΘΗΚΕΥΣΗ ΥΠΗΡΕΣΙΑΣ</button>
+          </div>
         ` : "Δεν υπάρχει ενεργή συνδρομή."}
       </div>
 
       <div class="card">
         <h3>Ανανέωση</h3>
         <div class="cols">
-          <select id="ss"><option value="8">8 συνεδρίες</option><option value="12">12 συνεδρίες</option></select>
+          <select id="serviceType"><option value="">Τύπος υπηρεσίας πακέτου</option><option value="Mini Group">Mini Group</option><option value="Personal Training">Personal Training</option></select>
+          <select id="ss"><option value="8">8 συνεδρίες</option><option value="12">12 συνεδρίες</option><option value="16">16 συνεδρίες</option><option value="24">24 συνεδρίες</option></select>
           <input id="sd" type="date">
           <input id="ed" type="date">
           <button type="button" class="primary" id="renewBtn">ΑΝΑΝΕΩΣΗ</button>
@@ -475,6 +518,8 @@ async function openClient(id) {
     await fillProgramSelect();
     $("attendanceDate").value = localToday();
     $("renameBtn").onclick = () => renameClient(id);
+    $("deleteClientBtn").onclick = () => deleteClient(id);
+    if ($("saveServiceTypeBtn")) $("saveServiceTypeBtn").onclick = () => saveServiceType(id);
     $("addAttendanceBtn").onclick = () => addManualAttendance(id);
     $("renewBtn").onclick = () => renew(id);
     $("correctBtn").onclick = () => correct(id);
@@ -578,6 +623,18 @@ async function renameClient(id) {
   } catch(e) { showDetailError(e.message); }
 }
 
+async function deleteClient(id) {
+  if (!confirm("Να διαγραφεί οριστικά αυτό το μέλος και τα στοιχεία του; Η ενέργεια δεν αναιρείται.")) return;
+  try {
+    const result = await api("/api/premium/admin/clients/" + id + "/delete", {method:"POST"});
+    closeModal();
+    await refresh();
+    showOk(result.message || "Το μέλος διαγράφηκε.");
+  } catch(e) {
+    showDetailError(e.message);
+  }
+}
+
 function localToday() {
   const d = new Date();
   const pad = n => String(n).padStart(2,"0");
@@ -654,12 +711,14 @@ async function deleteManualAttendance(id, attendanceId) {
 
 async function renew(id) {
   try {
-    const start = $("sd").value, end = $("ed").value;
+    const start = $("sd").value, end = $("ed").value, service_type = $("serviceType").value;
+    if (!service_type) throw new Error("Επίλεξε Mini Group ή Personal Training.");
     if (!start || !end) throw new Error("Βάλε ημερομηνία έναρξης και λήξης.");
     await api("/api/premium/admin/clients/" + id + "/subscription", {
       method:"POST",
       body:JSON.stringify({
         package_sessions:Number($("ss").value),
+        service_type,
         start_date:start,
         end_date:end
       })
@@ -668,6 +727,19 @@ async function renew(id) {
     await refresh();
     await openClient(id);
   } catch(e) { showError(e.message); }
+}
+
+async function saveServiceType(id) {
+  try {
+    const service_type = $("existingServiceType").value;
+    if (!service_type) throw new Error("Επίλεξε Mini Group ή Personal Training.");
+    const result = await api("/api/premium/admin/clients/" + id + "/subscription-type", {
+      method:"POST", body:JSON.stringify({service_type})
+    });
+    showDetailOk(result.message || "Ο τύπος υπηρεσίας αποθηκεύτηκε.");
+    await refresh();
+    await openClient(id);
+  } catch(e) { showDetailError(e.message); }
 }
 
 async function correct(id) {
@@ -751,12 +823,22 @@ document.addEventListener("DOMContentLoaded", () => {
   $("bookingAdminBtn").addEventListener("click", () => location.href="/admin.html");
   $("refreshClientsBtn").addEventListener("click", loadClients);
   $("programsBtn").addEventListener("click", loadPrograms);
-  $("allBookingsBtn").addEventListener("click", loadAllBookings);
-  $("searchBookingsBtn").addEventListener("click", loadAllBookings);
-  $("clearBookingFiltersBtn").addEventListener("click", clearBookingFilters);
-  $("closeBookingsBtn").addEventListener("click", () => $("allBookingsPanel").classList.add("hidden"));
-  $("bookingSearch").addEventListener("keydown", e => { if (e.key === "Enter") loadAllBookings(); });
   $("clientsBtn").addEventListener("click", loadClients);
+  $("lowClientsBtn").addEventListener("click", loadClients);
+  $("activeMembersBtn").addEventListener("click", loadClients);
+  $("expiredMembersBtn").addEventListener("click", loadClients);
+  $("activeMembers").addEventListener("click", e => {
+    const item = e.target.closest("[data-subscription-client-id]");
+    if (item) openClient(Number(item.dataset.subscriptionClientId));
+  });
+  $("expiredMembers").addEventListener("click", e => {
+    const item = e.target.closest("[data-subscription-client-id]");
+    if (item) openClient(Number(item.dataset.subscriptionClientId));
+  });
+  $("lowClients").addEventListener("click", e => {
+    const item = e.target.closest("[data-low-client-id]");
+    if (item) openClient(Number(item.dataset.lowClientId));
+  });
   $("createProgramBtn").addEventListener("click", createProgram);
   $("closeModalBtn").addEventListener("click", closeModal);
 
@@ -770,14 +852,15 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   $("clients").addEventListener("click", e => {
-    const openBtn = e.target.closest(".openClientBtn");
-    const deleteBtn = e.target.closest(".deleteClientBtn");
-    if (openBtn) {
-      openClient(Number(openBtn.dataset.clientId));
+    const customer = e.target.closest(".folder-customer");
+    if (customer) {
+      openClient(Number(customer.dataset.clientId));
       return;
     }
-    if (deleteBtn) {
-      deleteClient(Number(deleteBtn.dataset.clientId));
+
+    const head = e.target.closest(".customer-folder-head");
+    if (head) {
+      toggleCustomerFolder(head.parentElement);
     }
   });
 });
