@@ -2699,28 +2699,59 @@ function premiumPackageServiceForPhone(phone) {
   const wantedPhone = normalizePhone(phone);
   const profiles = db.prepare("SELECT id,phone FROM premium_clients WHERE deleted=0")
     .all().filter(profile => normalizePhone(profile.phone) === wantedPhone);
-  const subscriptions = profiles.map(profile => premiumSubscription(profile.id)).filter(Boolean);
+  const subscriptions = profiles
+    .map(profile => ({profile, subscription:premiumSubscription(profile.id)}))
+    .filter(row => row.subscription);
   if (!subscriptions.length) return {hasSubscription:false,serviceType:null};
-  const serviceTypes = [...new Set(subscriptions.map(subscription => subscription.service_type || ""))];
+
+  const savedTypes = [...new Set(subscriptions
+    .map(row => row.subscription.service_type)
+    .filter(Boolean))];
+  if (savedTypes.length === 1) return {hasSubscription:true,serviceType:savedTypes[0]};
+  if (savedTypes.length > 1) return {hasSubscription:true,serviceType:null};
+
+  // Older packages did not save a service category. Infer it only when every
+  // booking/visit recorded during the current package period points to one type.
+  const inferredTypes = new Set();
+  for (const {profile,subscription} of subscriptions) {
+    const history = db.prepare(`
+      SELECT phone,date,service FROM booking_history
+      WHERE action='BOOKED' AND date BETWEEN ? AND ?
+    `).all(subscription.start_date,subscription.end_date);
+    for (const row of history) {
+      if (normalizePhone(row.phone) === wantedPhone && SERVICES.includes(row.service)) {
+        inferredTypes.add(row.service);
+      }
+    }
+
+    const upcoming = db.prepare(`
+      SELECT b.phone,s.date,s.service FROM bookings b
+      JOIN slots s ON s.id=b.slot_id
+      WHERE s.date BETWEEN ? AND ?
+    `).all(subscription.start_date,subscription.end_date);
+    for (const row of upcoming) {
+      if (normalizePhone(row.phone) === wantedPhone && SERVICES.includes(row.service)) {
+        inferredTypes.add(row.service);
+      }
+    }
+
+    const visits = db.prepare(`
+      SELECT service FROM premium_manual_attendance
+      WHERE client_id=? AND attendance_date BETWEEN ? AND ?
+    `).all(profile.id,subscription.start_date,subscription.end_date);
+    for (const row of visits) {
+      if (SERVICES.includes(row.service)) inferredTypes.add(row.service);
+    }
+  }
   return {
     hasSubscription:true,
-    serviceType:serviceTypes.length === 1 && serviceTypes[0] ? serviceTypes[0] : null
+    serviceType:inferredTypes.size === 1 ? [...inferredTypes][0] : null
   };
 }
 
 app.post("/api/premium/booking/service-type", (req, res) => {
   const phone = String(req.body?.phone || "").trim();
-  const name = normalizeName(req.body?.name || "");
-  if (!phone || !name) return res.json({recognized:false});
-
-  const wantedPhone = normalizePhone(phone);
-  const profiles = db.prepare(`
-    SELECT id,name,booking_name,phone FROM premium_clients WHERE deleted=0
-  `).all().filter(profile => normalizePhone(profile.phone) === wantedPhone);
-  const matched = profiles.some(profile =>
-    normalizeName(profile.name) === name || normalizeName(profile.booking_name) === name
-  );
-  if (!matched) return res.json({recognized:false});
+  if (!phone) return res.json({recognized:false});
 
   const packageInfo = premiumPackageServiceForPhone(phone);
   if (!packageInfo.hasSubscription) return res.json({recognized:false});
@@ -2830,12 +2861,14 @@ function premiumActiveClientAuth(req, res, next) {
 
       return res.status(403).json({ error, reason });
     }
-    if (!req.premiumState?.subscription?.service_type) {
+    const packageInfo = premiumPackageServiceForPhone(req.premiumClient.phone);
+    if (!packageInfo.serviceType) {
       return res.status(403).json({
         error:"Ο τύπος υπηρεσίας του πακέτου δεν έχει οριστεί. Επικοινώνησε με τον διαχειριστή.",
         reason:"SERVICE_UNSET"
       });
     }
+    req.premiumPackageServiceType = packageInfo.serviceType;
     next();
   });
 }
@@ -3013,7 +3046,7 @@ app.get("/api/premium/booking/slots", premiumActiveClientAuth, (req, res) => {
   if (!date || !SERVICES.includes(service)) {
     return res.status(400).json({ error: "Μη έγκυρη ημερομηνία ή υπηρεσία." });
   }
-  if (service !== req.premiumState.subscription.service_type) {
+  if (service !== req.premiumPackageServiceType) {
     return res.status(403).json({error:"Το πακέτο σου δεν επιτρέπει κράτηση σε αυτή την υπηρεσία."});
   }
 
@@ -3092,12 +3125,12 @@ app.post("/api/premium/booking/book", premiumActiveClientAuth, (req, res) => {
       if (isSlotInPast(slot.date, slot.time)) throw new Error("Η συγκεκριμένη ώρα έχει ήδη περάσει.");
       if (isWithinBookingCutoff(slot.date, slot.time)) throw new Error("Οι κρατήσεις κλείνουν 2 ώρες πριν από την προπόνηση.");
 
-      const subscription = premiumSubscription(client.id);
-      if (!subscription?.service_type) throw new Error("Ο τύπος υπηρεσίας του πακέτου σου δεν έχει οριστεί. Επικοινώνησε με τον διαχειριστή.");
-      if (slot.service !== subscription.service_type) throw new Error("Το πακέτο σου δεν επιτρέπει κράτηση σε αυτή την υπηρεσία.");
+      const packageInfo = premiumPackageServiceForPhone(client.phone);
+      if (!packageInfo.serviceType) throw new Error("Ο τύπος υπηρεσίας του πακέτου σου δεν έχει οριστεί. Επικοινώνησε με τον διαχειριστή.");
+      if (slot.service !== packageInfo.serviceType) throw new Error("Το πακέτο σου δεν επιτρέπει κράτηση σε αυτή την υπηρεσία.");
 
       const state = premiumState(client.id);
-      const sub = subscription;
+      const sub = premiumSubscription(client.id);
 
       if (state.active && sub) {
         const capacity = premiumBookingCapacity(client.id);
