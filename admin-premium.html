@@ -448,7 +448,7 @@ async function openClient(id) {
 
       <div class="card service-type-card">
         <h3>ΟΡΙΣΕ ΤΥΠΟ ΠΑΚΕΤΟΥ</h3>
-        <p class="muted">Επίλεξε εσύ αν το μέλος ανήκει σε Personal Training ή Mini Group. Η επιλογή εφαρμόζεται στην τρέχουσα ή, αν δεν υπάρχει, στην τελευταία καταχωρημένη συνδρομή και στους ενεργούς λογαριασμούς με το ίδιο τηλέφωνο.</p>
+        <p class="muted">Επίλεξε εσύ αν το μέλος ανήκει σε Personal Training ή Mini Group. Η επιλογή εφαρμόζεται στην τρέχουσα ή, αν δεν υπάρχει, στην τελευταία καταχωρημένη συνδρομή, καθώς και στις συνδρομές άλλων προφίλ με το ίδιο τηλέφωνο.</p>
         <div class="cols">
           <select id="existingServiceType" ${d.subscription || d.subscription_history?.length ? "" : "disabled"}>
             <option value="" ${d.subscription?.service_type || d.subscription_history?.[0]?.service_type ? "" : "selected"}>Επίλεξε τύπο πακέτου</option>
