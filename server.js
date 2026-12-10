@@ -683,6 +683,9 @@ function admin(
   next
 ) {
 
+  // Μία σύνδεση για Admin και Premium Admin (session 8 ωρών).
+  if (req.session?.premiumAdmin === true) return next();
+
   const expected =
     process.env.ADMIN_PASSWORD ||
     "CHANGE_ME";

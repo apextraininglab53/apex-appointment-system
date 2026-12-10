@@ -1,3595 +1,497 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="el">
-
 <head>
-
-<meta charset="UTF-8">
-
-<meta
-  name="viewport"
-  content="width=device-width,initial-scale=1.0"
->
-
-<title>
-  APEX Training Lab — Admin
-</title>
-
-<link
-  rel="icon"
-  href="/assets/favicon.png"
->
-
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#030b16">
+<title>APEX Admin — Κρατήσεις</title>
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Sans+Extra+Condensed:wght@600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/admin-ui.css?v=2">
 <style>
-
-:root{
-
-  --bg:#070707;
-
-  --panel:#121212;
-
-  --panel2:#181818;
-
-  --line:#2a2a2a;
-
-  --white:#fff;
-
-  --muted:#999;
-
-  --accent:#d7ff00;
-
-  --red:#ff5b5b;
-
-  --green:#59db91;
-
-  --blue:#8bb8ff;
-
+.day-head{display:flex;align-items:baseline;gap:10px;margin:18px 0 10px}
+.day-head:first-child{margin-top:0}
+.day-head h3{font-size:20px}
+.day-head .muted{font-size:13px}
+.slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.slot{background:var(--bg2);border:1px solid var(--edge);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.slot.booked{border-color:#24508f}
+.slot.full{border-color:#1e5a41}
+.slot-top{display:flex;align-items:center;gap:12px}
+.slot-time{font-family:var(--head);font-size:30px;line-height:1;min-width:76px}
+.slot-top .grow{flex:1;min-width:0}
+.cap{height:6px;border-radius:99px;background:var(--panel2);overflow:hidden;margin-top:6px}
+.cap i{display:block;height:100%;background:var(--blue)}
+.slot.full .cap i{background:var(--ok)}
+.people{display:flex;flex-direction:column;gap:6px}
+.person{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 12px;background:var(--panel);border:1px solid var(--edge);border-radius:12px}
+.person .grow{flex:1;min-width:0}
+.person b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.person a{font-size:13px;color:var(--muted);text-decoration:none}
+.person a:hover{color:var(--blue-hi)}
+.filters{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.hist{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--edge);background:var(--bg2);border-radius:14px;margin-bottom:8px;cursor:pointer}
+.hist:hover{border-color:var(--blue-hi)}
+.hist .when{min-width:86px;font-family:var(--head);font-size:18px;line-height:1.1}
+.hist .when small{display:block;font-family:var(--body);font-size:12px;color:var(--muted)}
+.hist .grow{flex:1;min-width:0}
+.hist .grow b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hist-tools{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:10px;margin-bottom:12px}
+@media(max-width:760px){
+  .slots{grid-template-columns:1fr}
+  .filters{grid-template-columns:1fr}
+  .hist-tools{grid-template-columns:1fr 1fr}
+  .hist-tools .s{grid-column:1/-1}
+  .hist .when{min-width:72px;font-size:16px}
 }
-
-*{
-  box-sizing:border-box;
-}
-
-body{
-
-  margin:0;
-
-  background:var(--bg);
-
-  color:#fff;
-
-  font-family:
-    Arial,
-    Helvetica,
-    sans-serif;
-
-}
-
-button,
-input,
-select{
-
-  font:inherit;
-
-}
-
-.hidden{
-
-  display:none!important;
-
-}
-
-
-/* =========================================================
-   LOGIN
-========================================================= */
-
-.login{
-
-  min-height:100vh;
-
-  display:grid;
-
-  place-items:center;
-
-  padding:20px;
-
-  background:
-    radial-gradient(
-      circle at 50% 0,
-      #242424,
-      transparent 45%
-    ),
-    #070707;
-
-}
-
-.login-card{
-
-  width:min(
-    430px,
-    100%
-  );
-
-  padding:35px;
-
-  background:#141414;
-
-  border:
-    1px solid
-    var(--line);
-
-  border-radius:24px;
-
-  text-align:center;
-
-  box-shadow:
-    0 20px 60px #000;
-
-}
-
-.login-card img{
-
-  width:160px;
-
-  max-width:80%;
-
-  margin-bottom:20px;
-
-}
-
-.login-card h1{
-
-  margin:
-    0 0 8px;
-
-}
-
-.login-card p{
-
-  color:var(--muted);
-
-  margin:
-    0 0 25px;
-
-}
-
-
-/* =========================================================
-   FIELDS
-========================================================= */
-
-.field{
-
-  text-align:left;
-
-}
-
-.field label{
-
-  display:block;
-
-  color:#999;
-
-  font-size:10px;
-
-  font-weight:800;
-
-  letter-spacing:.7px;
-
-  margin-bottom:7px;
-
-}
-
-input,
-select{
-
-  width:100%;
-
-  background:#0b0b0b;
-
-  color:#fff;
-
-  border:
-    1px solid
-    #333;
-
-  border-radius:10px;
-
-  padding:12px;
-
-  outline:0;
-
-}
-
-input:focus,
-select:focus{
-
-  border-color:
-    var(--accent);
-
-}
-
-
-/* =========================================================
-   BUTTONS
-========================================================= */
-
-.btn{
-
-  border:0;
-
-  border-radius:10px;
-
-  padding:
-    11px 15px;
-
-  font-weight:800;
-
-  cursor:pointer;
-
-}
-
-.primary{
-
-  background:
-    var(--accent);
-
-  color:#000;
-
-}
-
-.dark{
-
-  background:#222;
-
-  color:#fff;
-
-  border:
-    1px solid
-    #333;
-
-}
-
-.danger{
-
-  background:#381414;
-
-  color:#ffaaaa;
-
-  border:
-    1px solid
-    #682828;
-
-}
-
-.btn:hover{
-
-  filter:
-    brightness(1.1);
-
-}
-
-.error{
-
-  color:#ff8585;
-
-  min-height:20px;
-
-  font-size:13px;
-
-  margin-top:10px;
-
-}
-
-
-/* =========================================================
-   HEADER
-========================================================= */
-
-header{
-
-  position:sticky;
-
-  top:0;
-
-  z-index:20;
-
-  background:
-    rgba(7,7,7,.95);
-
-  backdrop-filter:
-    blur(12px);
-
-  border-bottom:
-    1px solid
-    var(--line);
-
-}
-
-.top{
-
-  width:min(
-    1400px,
-    calc(100% - 30px)
-  );
-
-  min-height:80px;
-
-  margin:auto;
-
-  display:flex;
-
-  align-items:center;
-
-  justify-content:space-between;
-
-  gap:15px;
-
-}
-
-.brand{
-
-  display:flex;
-
-  align-items:center;
-
-  gap:14px;
-
-}
-
-.brand img{
-
-  width:78px;
-
-  max-height:58px;
-
-  object-fit:contain;
-
-}
-
-.brand strong{
-
-  font-size:15px;
-
-  letter-spacing:1.4px;
-
-}
-
-.brand small{
-
-  display:block;
-
-  color:#888;
-
-  font-size:9px;
-
-  letter-spacing:1px;
-
-  margin-top:4px;
-
-}
-
-.actions{
-
-  display:flex;
-
-  gap:8px;
-
-  flex-wrap:wrap;
-
-  justify-content:flex-end;
-
-}
-
-
-/* =========================================================
-   MAIN
-========================================================= */
-
-main{
-
-  width:min(
-    1400px,
-    calc(100% - 30px)
-  );
-
-  margin:
-    24px auto
-    60px;
-
-}
-
-
-/* =========================================================
-   HERO
-========================================================= */
-
-.hero{
-
-  background:
-    linear-gradient(
-      135deg,
-      #191919,
-      #0d0d0d
-    );
-
-  border:
-    1px solid
-    var(--line);
-
-  border-radius:20px;
-
-  padding:24px;
-
-  box-shadow:
-    0 15px 45px #000;
-
-  margin-bottom:15px;
-
-}
-
-.hero h1{
-
-  margin:
-    0 0 7px;
-
-  font-size:28px;
-
-}
-
-.hero p{
-
-  margin:0;
-
-  color:#999;
-
-}
-
-.accent{
-
-  color:
-    var(--accent);
-
-}
-
-.notice{
-
-  margin-top:13px;
-
-  padding:11px;
-
-  background:#0d0d0d;
-
-  border:
-    1px solid
-    #292929;
-
-  border-radius:10px;
-
-  color:#999;
-
-  font-size:12px;
-
-}
-
-
-/* =========================================================
-   STATS
-========================================================= */
-
-.stats{
-
-  display:grid;
-
-  grid-template-columns:
-    repeat(7,1fr);
-
-  gap:10px;
-
-  margin:
-    15px 0;
-
-}
-
-.stat{
-
-  background:
-    var(--panel);
-
-  border:
-    1px solid
-    var(--line);
-
-  border-radius:15px;
-
-  padding:15px;
-
-}
-
-.stat .label{
-
-  font-size:9px;
-
-  color:#999;
-
-  font-weight:800;
-
-}
-
-.stat .num{
-
-  font-size:25px;
-
-  font-weight:900;
-
-  margin-top:7px;
-
-}
-
-
-/* =========================================================
-   TABS
-========================================================= */
-
-.tabs{
-
-  display:flex;
-
-  gap:8px;
-
-  margin-bottom:14px;
-
-}
-
-.tab{
-
-  background:#141414;
-
-  color:#999;
-
-  border:
-    1px solid
-    #2b2b2b;
-
-  border-radius:10px;
-
-  padding:
-    11px 16px;
-
-  font-weight:800;
-
-  cursor:pointer;
-
-}
-
-.tab.active{
-
-  background:
-    var(--accent);
-
-  color:#000;
-
-  border-color:
-    var(--accent);
-
-}
-
-
-/* =========================================================
-   PANEL
-========================================================= */
-
-.panel{
-
-  background:
-    var(--panel);
-
-  border:
-    1px solid
-    var(--line);
-
-  border-radius:20px;
-
-  box-shadow:
-    0 15px 45px #000;
-
-  overflow:hidden;
-
-}
-
-.toolbar{
-
-  padding:15px;
-
-  display:grid;
-
-  grid-template-columns:
-    1.2fr
-    1fr
-    1fr
-    auto
-    auto;
-
-  gap:10px;
-
-  border-bottom:
-    1px solid
-    var(--line);
-
-}
-
-
-/* =========================================================
-   TABLE
-========================================================= */
-
-.table-wrap{
-
-  overflow:auto;
-
-}
-
-table{
-
-  width:100%;
-
-  border-collapse:collapse;
-
-  min-width:950px;
-
-}
-
-th,
-td{
-
-  padding:13px;
-
-  border-bottom:
-    1px solid
-    #242424;
-
-  text-align:left;
-
-  vertical-align:top;
-
-}
-
-th{
-
-  background:#0f0f0f;
-
-  color:#888;
-
-  font-size:10px;
-
-  letter-spacing:.7px;
-
-}
-
-td{
-
-  font-size:13px;
-
-}
-
-tr:hover td{
-
-  background:#171717;
-
-}
-
-
-/* =========================================================
-   PILLS
-========================================================= */
-
-.pill{
-
-  display:inline-block;
-
-  border-radius:999px;
-
-  padding:
-    5px 8px;
-
-  font-size:9px;
-
-  font-weight:900;
-
-}
-
-.open{
-
-  background:#173322;
-
-  color:#75e6a1;
-
-}
-
-.full{
-
-  background:#392f08;
-
-  color:#f1d65b;
-
-}
-
-.booked{
-
-  background:#252d38;
-
-  color:#aacaff;
-
-}
-
-.cancel{
-
-  background:#351414;
-
-  color:#ff9999;
-
-}
-
-
-/* =========================================================
-   CUSTOMER NAME
-========================================================= */
-
-.name-btn{
-
-  padding:0;
-
-  border:0;
-
-  background:none;
-
-  color:#fff;
-
-  font-weight:800;
-
-  text-decoration:underline;
-
-  cursor:pointer;
-
-  text-align:left;
-
-}
-
-.name-btn:hover{
-
-  color:
-    var(--accent);
-
-}
-
-
-/* =========================================================
-   EMPTY
-========================================================= */
-
-.empty{
-
-  text-align:center;
-
-  padding:40px;
-
-  color:#777;
-
-}
-
-.history-note{
-
-  padding:
-    13px 15px;
-
-  color:#999;
-
-  font-size:12px;
-
-  border-bottom:
-    1px solid
-    var(--line);
-
-}
-
-
-/* =========================================================
-   CUSTOMER MODAL
-========================================================= */
-
-.modal{
-
-  position:fixed;
-
-  inset:0;
-
-  z-index:50;
-
-  background:
-    rgba(0,0,0,.78);
-
-  display:none;
-
-  align-items:center;
-
-  justify-content:center;
-
-  padding:18px;
-
-}
-
-.modal.show{
-
-  display:flex;
-
-}
-
-.modal-card{
-
-  width:min(
-    900px,
-    100%
-  );
-
-  max-height:90vh;
-
-  overflow:auto;
-
-  background:#111;
-
-  border:
-    1px solid
-    #333;
-
-  border-radius:20px;
-
-  box-shadow:
-    0 25px 80px #000;
-
-}
-
-.modal-head{
-
-  position:sticky;
-
-  top:0;
-
-  background:#111;
-
-  border-bottom:
-    1px solid
-    #2b2b2b;
-
-  padding:18px;
-
-  display:flex;
-
-  justify-content:space-between;
-
-  gap:15px;
-
-  align-items:flex-start;
-
-}
-
-.modal-head h2{
-
-  margin:
-    0 0 5px;
-
-}
-
-.modal-head p{
-
-  margin:0;
-
-  color:#999;
-
-}
-
-.modal-body{
-
-  padding:18px;
-
-}
-
-.customer-summary{
-
-  display:grid;
-
-  grid-template-columns:
-    1fr 1fr;
-
-  gap:10px;
-
-  margin-bottom:18px;
-
-}
-
-.info{
-
-  background:#181818;
-
-  border:
-    1px solid
-    #292929;
-
-  border-radius:12px;
-
-  padding:13px;
-
-}
-
-.info label{
-
-  display:block;
-
-  color:#888;
-
-  font-size:9px;
-
-  font-weight:800;
-
-  margin-bottom:5px;
-
-}
-
-.info strong{
-
-  font-size:15px;
-
-}
-
-.section-title{
-
-  font-size:12px;
-
-  font-weight:900;
-
-  letter-spacing:.7px;
-
-  margin:
-    20px 0 8px;
-
-}
-
-.history-item{
-
-  display:grid;
-
-  grid-template-columns:
-    115px
-    85px
-    1fr
-    120px;
-
-  gap:10px;
-
-  padding:12px;
-
-  border-bottom:
-    1px solid
-    #292929;
-
-  align-items:center;
-
-}
-
-.close{
-
-  background:#222;
-
-  color:#fff;
-
-  border:
-    1px solid
-    #333;
-
-  border-radius:10px;
-
-  padding:
-    9px 12px;
-
-  cursor:pointer;
-
-}
-
-
-/* =========================================================
-   RESPONSIVE
-========================================================= */
-
-@media(max-width:1150px){
-
-  .stats{
-
-    grid-template-columns:
-      repeat(4,1fr);
-
-  }
-
-  .toolbar{
-
-    grid-template-columns:
-      1fr 1fr;
-
-  }
-
-}
-
-
-@media(max-width:650px){
-
-  .top{
-
-    padding:
-      9px 0;
-
-  }
-
-  .brand img{
-
-    width:60px;
-
-  }
-
-  .brand strong{
-
-    font-size:11px;
-
-  }
-
-  .brand small{
-
-    font-size:7px;
-
-  }
-
-  .actions .btn{
-
-    font-size:10px;
-
-    padding:9px;
-
-  }
-
-  .stats{
-
-    grid-template-columns:
-      repeat(2,1fr);
-
-  }
-
-  .toolbar{
-
-    grid-template-columns:
-      1fr;
-
-  }
-
-  main{
-
-    width:
-      calc(100% - 20px);
-
-  }
-
-  .history-item{
-
-    grid-template-columns:
-      1fr 1fr;
-
-  }
-
-  .customer-summary{
-
-    grid-template-columns:
-      1fr;
-
-  }
-
-  .modal-head h2{
-
-    font-size:18px;
-
-  }
-
-}
-
 </style>
-
 </head>
-
-
 <body>
 
-
-<!-- =======================================================
-     LOGIN
-======================================================= -->
-
-<section
-  id="loginView"
-  class="login"
->
-
-  <div class="login-card">
-
-    <img
-      src="/assets/apex-logo.png"
-      alt="APEX Training Lab"
-    >
-
-    <h1>
-      ADMIN PANEL
-    </h1>
-
-    <p>
-      APEX Training Lab —
-      Διαχείριση Ραντεβού
-    </p>
-
-
-    <div class="field">
-
-      <label>
-        ΚΩΔΙΚΟΣ ΔΙΑΧΕΙΡΙΣΤΗ
-      </label>
-
-      <input
-        id="password"
-        type="password"
-        placeholder="Κωδικός"
-        autocomplete="current-password"
-      >
-
+<header class="topbar">
+  <div class="topbar-in">
+    <a class="brand" href="/admin.html">
+      <img src="/assets/apex-mark.png" alt="">
+      <div><b>APEX Admin</b><span>Κρατήσεις</span></div>
+    </a>
+    <div class="top-actions hidden" id="topActions">
+      <a class="btn sm" href="/admin-premium.html">Μέλη</a>
+      <button type="button" class="sm" id="refreshBtn" title="Ανανέωση">Ανανέωση</button>
+      <button type="button" class="sm ghost" id="logoutBtn">Έξοδος</button>
     </div>
-
-
-    <button
-      class="btn primary"
-      style="width:100%;margin-top:14px"
-      onclick="login()"
-    >
-
-      ΕΙΣΟΔΟΣ
-
-    </button>
-
-
-    <div
-      id="loginError"
-      class="error"
-    ></div>
-
   </div>
-
-</section>
-
-
-<!-- =======================================================
-     APP
-======================================================= -->
-
-<div
-  id="appView"
-  class="hidden"
->
-
-
-<header>
-
-  <div class="top">
-
-
-    <div class="brand">
-
-      <img
-        src="/assets/apex-logo.png"
-        alt="APEX Training Lab"
-      >
-
-      <div>
-
-        <strong>
-          APEX TRAINING LAB
-        </strong>
-
-        <small>
-          ADMINISTRATION PANEL
-        </small>
-
-      </div>
-
-    </div>
-
-
-    <div class="actions">
-
-      <button
-        class="btn dark"
-        onclick="today()"
-      >
-        ΣΗΜΕΡΑ
-      </button>
-
-
-      <button
-        class="btn dark"
-        onclick="refreshAll()"
-      >
-        ↻ ΑΝΑΝΕΩΣΗ
-      </button>
-
-
-      <button
-        class="btn danger"
-        onclick="logout()"
-      >
-        ΕΞΟΔΟΣ
-      </button>
-
-    </div>
-
-  </div>
-
 </header>
 
-
-<main>
-
-
-<!-- =======================================================
-     HERO
-======================================================= -->
-
-<section class="hero">
-
-  <h1>
-
-    APEX
-    <span class="accent">
-      ADMIN
-    </span>
-
-  </h1>
-
-
-  <p>
-    Ραντεβού, πελάτες και
-    πλήρες ιστορικό.
-  </p>
-
-
-  <div class="notice">
-
-    Οι περασμένες ώρες δεν εμφανίζονται
-    στα «ΕΠΟΜΕΝΑ».
-
-    Όλες οι κρατήσεις και όλες οι ακυρώσεις
-    αποθηκεύονται μόνιμα στο ιστορικό.
-
-  </div>
-
+<section id="loginView" class="login-wrap">
+  <form class="login" id="loginForm" autocomplete="on">
+    <img src="/assets/apex-mark.png" alt="APEX">
+    <h2>Διαχείριση</h2>
+    <p>Μία σύνδεση για κρατήσεις και μέλη.</p>
+    <div class="pw-box">
+      <input id="pw" type="password" placeholder="Κωδικός διαχειριστή" autocomplete="current-password" required>
+      <button type="button" id="pwToggle">Εμφάνιση</button>
+    </div>
+    <button type="submit" class="primary" id="loginBtn">Είσοδος</button>
+    <div id="loginErr" class="error"></div>
+  </form>
 </section>
 
+<main id="appView" class="wrap hidden">
+  <div class="stats" id="stats"></div>
 
-<!-- =======================================================
-     STATS
-======================================================= -->
-
-<section class="stats">
-
-
-  <div class="stat">
-
-    <div class="label">
-      ΣΗΜΕΡΑ ΡΑΝΤΕΒΟΥ
-    </div>
-
-    <div
-      class="num"
-      id="todayBookings"
-    >
-      —
-    </div>
-
+  <div class="tabs" role="tablist">
+    <button type="button" class="tab active" data-tab="schedule">Πρόγραμμα</button>
+    <button type="button" class="tab" data-tab="history">Ιστορικό</button>
   </div>
 
-
-  <div class="stat">
-
-    <div class="label">
-      ΣΗΜΕΡΑ MINI GROUP
+  <section id="tab-schedule">
+    <div class="card">
+      <div class="chips" id="dayChips"></div>
+      <div class="filters">
+        <div class="seg" id="serviceSeg">
+          <button type="button" data-v="" class="active">Όλα</button>
+          <button type="button" data-v="Personal Training">Personal</button>
+          <button type="button" data-v="Mini Group">Mini Group</button>
+        </div>
+        <div class="seg" id="statusSeg">
+          <button type="button" data-v="" class="active">Όλες</button>
+          <button type="button" data-v="booked">Με κράτηση</button>
+          <button type="button" data-v="available">Ελεύθερες</button>
+        </div>
+      </div>
     </div>
+    <div id="slotsOut"></div>
+    <div class="updated" id="updated"></div>
+  </section>
 
-    <div
-      class="num"
-      id="todayMini"
-    >
-      —
+  <section id="tab-history" class="hidden">
+    <div class="card">
+      <div class="hist-tools">
+        <input class="s" id="hSearch" type="search" placeholder="Όνομα ή τηλέφωνο">
+        <select id="hService">
+          <option value="">Όλες οι υπηρεσίες</option>
+          <option value="Personal Training">Personal</option>
+          <option value="Mini Group">Mini Group</option>
+        </select>
+        <input id="hDate" type="date" aria-label="Ημερομηνία">
+        <button type="button" id="hClear">Καθαρισμός</button>
+      </div>
+      <div class="seg" id="actionSeg" style="margin-bottom:12px">
+        <button type="button" data-v="" class="active">Όλα</button>
+        <button type="button" data-v="BOOKED">Κρατήσεις</button>
+        <button type="button" data-v="CANCELLED">Ακυρώσεις</button>
+      </div>
+      <div id="histOut"></div>
+      <button type="button" class="block hidden" id="histMore" style="margin-top:6px">Εμφάνιση περισσότερων</button>
     </div>
-
-  </div>
-
-
-  <div class="stat">
-
-    <div class="label">
-      ΣΗΜΕΡΑ PERSONAL
-    </div>
-
-    <div
-      class="num"
-      id="todayPT"
-    >
-      —
-    </div>
-
-  </div>
-
-
-  <div class="stat">
-
-    <div class="label">
-      ΣΥΝΟΛΟ ΕΝΕΡΓΩΝ
-    </div>
-
-    <div
-      class="num"
-      id="totalBookings"
-    >
-      —
-    </div>
-
-  </div>
-
-
-  <div class="stat">
-
-    <div class="label">
-      ΣΥΝΟΛΟ MINI GROUP
-    </div>
-
-    <div
-      class="num"
-      id="totalMini"
-    >
-      —
-    </div>
-
-  </div>
-
-
-  <div class="stat">
-
-    <div class="label">
-      ΜΟΝΑΔΙΚΟΙ ΠΕΛΑΤΕΣ
-    </div>
-
-    <div
-      class="num"
-      id="uniqueCustomers"
-    >
-      —
-    </div>
-
-  </div>
-
-
-  <div class="stat">
-
-    <div class="label">
-      ΑΚΥΡΩΣΕΙΣ
-    </div>
-
-    <div
-      class="num"
-      id="totalCancellations"
-    >
-      —
-    </div>
-
-  </div>
-
-
-</section>
-
-
-<!-- =======================================================
-     TABS
-======================================================= -->
-
-<div class="tabs">
-
-
-  <button
-    id="tabUpcoming"
-    class="tab active"
-    onclick="showTab('upcoming')"
-  >
-
-    ΕΠΟΜΕΝΑ ΡΑΝΤΕΒΟΥ
-
-  </button>
-
-
-  <button
-    id="tabHistory"
-    class="tab"
-    onclick="showTab('history')"
-  >
-
-    ΙΣΤΟΡΙΚΟ ΟΛΩΝ
-
-  </button>
-
-
-</div>
-
-
-<!-- =======================================================
-     UPCOMING
-======================================================= -->
-
-<section
-  id="upcomingPanel"
-  class="panel"
->
-
-
-  <div class="toolbar">
-
-
-    <div class="field">
-
-      <label>
-        ΗΜΕΡΟΜΗΝΙΑ
-      </label>
-
-      <input
-        id="dateFilter"
-        type="date"
-        onchange="renderUpcoming()"
-      >
-
-    </div>
-
-
-    <div class="field">
-
-      <label>
-        ΥΠΗΡΕΣΙΑ
-      </label>
-
-      <select
-        id="serviceFilter"
-        onchange="renderUpcoming()"
-      >
-
-        <option value="">
-          ΟΛΕΣ
-        </option>
-
-        <option>
-          Personal Training
-        </option>
-
-        <option>
-          Mini Group
-        </option>
-
-      </select>
-
-    </div>
-
-
-    <div class="field">
-
-      <label>
-        ΚΑΤΑΣΤΑΣΗ
-      </label>
-
-      <select
-        id="statusFilter"
-        onchange="renderUpcoming()"
-      >
-
-        <option value="">
-          ΟΛΕΣ
-        </option>
-
-        <option value="available">
-          ΔΙΑΘΕΣΙΜΗ
-        </option>
-
-        <option value="booked">
-          ΜΕ ΚΡΑΤΗΣΗ
-        </option>
-
-        <option value="full">
-          ΓΕΜΑΤΗ
-        </option>
-
-      </select>
-
-    </div>
-
-
-    <button
-      class="btn dark"
-      onclick="clearFilters()"
-    >
-
-      ΚΑΘΑΡΙΣΜΟΣ
-
-    </button>
-
-
-    <button
-      class="btn primary"
-      onclick="today()"
-    >
-
-      ΣΗΜΕΡΑ
-
-    </button>
-
-
-  </div>
-
-
-  <div class="table-wrap">
-
-    <table>
-
-      <thead>
-
-        <tr>
-
-          <th>
-            ΗΜΕΡΟΜΗΝΙΑ
-          </th>
-
-          <th>
-            ΩΡΑ
-          </th>
-
-          <th>
-            ΥΠΗΡΕΣΙΑ
-          </th>
-
-          <th>
-            ΘΕΣΕΙΣ
-          </th>
-
-          <th>
-            ΚΑΤΑΣΤΑΣΗ
-          </th>
-
-          <th>
-            ΠΕΛΑΤΕΣ
-          </th>
-
-          <th>
-            ΕΝΕΡΓΕΙΑ
-          </th>
-
-        </tr>
-
-      </thead>
-
-
-      <tbody
-        id="upcomingBody"
-      ></tbody>
-
-    </table>
-
-  </div>
-
-</section>
-
-
-<!-- =======================================================
-     HISTORY
-======================================================= -->
-
-<section
-  id="historyPanel"
-  class="panel hidden"
->
-
-
-  <div class="history-note">
-
-    Εδώ αποθηκεύονται μόνιμα
-    <b>όλες οι κρατήσεις και όλες οι ακυρώσεις</b>.
-
-    Πάτησε πάνω στο όνομα ενός πελάτη
-    για να δεις ολόκληρη την καρτέλα του.
-
-  </div>
-
-
-  <div class="toolbar">
-
-
-    <div class="field">
-
-      <label>
-        ΑΝΑΖΗΤΗΣΗ ΟΝΟΜΑ / ΤΗΛΕΦΩΝΟ
-      </label>
-
-      <input
-        id="historySearch"
-        placeholder="π.χ. Γιώργος ή 694..."
-        oninput="renderHistory()"
-      >
-
-    </div>
-
-
-    <div class="field">
-
-      <label>
-        ΥΠΗΡΕΣΙΑ
-      </label>
-
-      <select
-        id="historyService"
-        onchange="renderHistory()"
-      >
-
-        <option value="">
-          ΟΛΕΣ
-        </option>
-
-        <option>
-          Personal Training
-        </option>
-
-        <option>
-          Mini Group
-        </option>
-
-      </select>
-
-    </div>
-
-
-    <div class="field">
-
-      <label>
-        ΗΜΕΡΟΜΗΝΙΑ ΡΑΝΤΕΒΟΥ
-      </label>
-
-      <input
-        id="historyDate"
-        type="date"
-        onchange="renderHistory()"
-      >
-
-    </div>
-
-
-    <button
-      class="btn dark"
-      onclick="clearHistoryFilters()"
-    >
-
-      ΚΑΘΑΡΙΣΜΟΣ
-
-    </button>
-
-
-    <div></div>
-
-  </div>
-
-
-  <div class="table-wrap">
-
-    <table>
-
-      <thead>
-
-        <tr>
-
-          <th>
-            ΗΜΕΡΟΜΗΝΙΑ
-          </th>
-
-          <th>
-            ΩΡΑ
-          </th>
-
-          <th>
-            ΥΠΗΡΕΣΙΑ
-          </th>
-
-          <th>
-            ΠΕΛΑΤΗΣ
-          </th>
-
-          <th>
-            ΤΗΛΕΦΩΝΟ
-          </th>
-
-          <th>
-            ΚΑΤΑΣΤΑΣΗ
-          </th>
-
-          <th>
-            ΚΡΑΤΗΣΗ
-          </th>
-
-        </tr>
-
-      </thead>
-
-
-      <tbody
-        id="historyBody"
-      ></tbody>
-
-    </table>
-
-  </div>
-
-</section>
-
-
+  </section>
 </main>
 
-</div>
-
-
-<!-- =======================================================
-     CUSTOMER MODAL
-======================================================= -->
-
-<div
-  id="customerModal"
-  class="modal"
-  onclick="
-    if(event.target===this)
-      closeCustomer()
-  "
->
-
-
-  <div class="modal-card">
-
-
-    <div class="modal-head">
-
-
-      <div>
-
-        <h2
-          id="customerTitle"
-        >
-          ΠΕΛΑΤΗΣ
-        </h2>
-
-
-        <p
-          id="customerSub"
-        >
-          —
-        </p>
-
-      </div>
-
-
-      <button
-        class="close"
-        onclick="closeCustomer()"
-      >
-
-        ΚΛΕΙΣΙΜΟ ✕
-
-      </button>
-
-
+<!-- Καρτέλα πελάτη -->
+<div class="modal" id="custModal">
+  <div class="sheet">
+    <div class="sheet-head">
+      <div class="avatar" id="custAvatar">A</div>
+      <div class="grow"><h2 id="custName">Πελάτης</h2><div class="muted" id="custPhone"></div></div>
+      <button type="button" class="close-x" data-close="custModal" aria-label="Κλείσιμο">&times;</button>
     </div>
-
-
-    <div
-      id="customerBody"
-      class="modal-body"
-    ></div>
-
-
+    <div id="custBody"></div>
   </div>
-
 </div>
 
+<!-- Νέα κράτηση από admin -->
+<div class="dialog" id="bookDialog">
+  <form class="dialog-box" id="bookForm">
+    <h3>Νέα κράτηση</h3>
+    <p id="bookInfo"></p>
+    <div class="field" style="margin-bottom:10px"><span>Ονοματεπώνυμο</span><input id="bName" autocomplete="off" required></div>
+    <div class="field" style="margin-bottom:16px"><span>Κινητό</span><input id="bPhone" type="tel" inputmode="tel" autocomplete="off" required></div>
+    <div class="dialog-actions">
+      <button type="button" data-close="bookDialog">Άκυρο</button>
+      <button type="submit" class="primary" id="bookSubmit">Κράτηση</button>
+    </div>
+  </form>
+</div>
+
+<!-- Επιβεβαίωση -->
+<div class="dialog" id="askDialog">
+  <div class="dialog-box">
+    <h3 id="askTitle">Επιβεβαίωση</h3>
+    <p id="askText"></p>
+    <div class="dialog-actions">
+      <button type="button" id="askNo">Άκυρο</button>
+      <button type="button" class="danger" id="askYes">Ναι</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
+"use strict";
+const $ = id => document.getElementById(id);
+const DAYS = ["Κυριακή","Δευτέρα","Τρίτη","Τετάρτη","Πέμπτη","Παρασκευή","Σάββατο"];
+const DAYS_S = ["Κυρ","Δευ","Τρι","Τετ","Πεμ","Παρ","Σαβ"];
+const MONTHS = ["Ιαν","Φεβ","Μαρ","Απρ","Μαΐ","Ιουν","Ιουλ","Αυγ","Σεπ","Οκτ","Νοε","Δεκ"];
 
+const state = { slots:[], history:[], summary:null, day:"", service:"", status:"", hAction:"", hLimit:60, timer:null, busy:false };
 
-/* =========================================================
-   STATE
-========================================================= */
-
-let password = "";
-
-let upcomingRows = [];
-
-let historyRows = [];
-
-
-/* =========================================================
-   HELPERS
-========================================================= */
-
-const esc = value =>
-
-  String(
-    value ?? ""
-  )
-
-  .replace(
-    /&/g,
-    "&amp;"
-  )
-
-  .replace(
-    /</g,
-    "&lt;"
-  )
-
-  .replace(
-    />/g,
-    "&gt;"
-  )
-
-  .replace(
-    /"/g,
-    "&quot;"
-  )
-
-  .replace(
-    /'/g,
-    "&#039;"
-  );
-
-
-const normalizeText =
-  value =>
-
-    String(value || "")
-
-      .trim()
-
-      .replace(
-        /\s+/g,
-        " "
-      )
-
-      .toLocaleLowerCase(
-        "el-GR"
-      );
-
-
-const onlyDigits =
-  value =>
-
-    String(
-      value || ""
-    ).replace(
-      /\D/g,
-      ""
-    );
-
-
-function formatDate(
-  value
-){
-
-  if(!value){
-
-    return "";
-
-  }
-
-  const [
-    year,
-    month,
-    day
-  ] =
-    value.split("-");
-
-  return (
-    day +
-    "/" +
-    month +
-    "/" +
-    year
-  );
-
+function esc(s){return String(s ?? "").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[m]));}
+function athensToday(){
+  return new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Athens",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 }
-function formatDateTimeAthens(value){
+function addDays(iso,n){const d=new Date(iso+"T12:00:00");d.setDate(d.getDate()+n);return d.toISOString().slice(0,10);}
+function dow(iso){return new Date(iso+"T12:00:00").getDay();}
+function niceDate(iso){if(!iso)return "";const [y,m,d]=iso.split("-");return `${DAYS[dow(iso)]} ${Number(d)} ${MONTHS[Number(m)-1]}`;}
+function shortDate(iso){if(!iso)return "";const [y,m,d]=iso.split("-");return `${d}/${m}`;}
+function fmtUTC(v){
+  if(!v)return "";
+  const s=/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(v)?v.replace(" ","T")+"Z":v;
+  const d=new Date(s); if(isNaN(d))return v;
+  return d.toLocaleString("el-GR",{timeZone:"Europe/Athens",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+}
+function initials(n){return String(n||"?").trim().split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"?";}
+function digits(p){return String(p||"").replace(/\D/g,"");}
+function svcShort(s){return s==="Mini Group"?"Mini Group":"Personal";}
 
-  if(!value){
-    return "—";
-  }
+let toastT;
+function toast(msg,type="ok"){const t=$("toast");t.textContent=msg;t.className="toast show "+type;clearTimeout(toastT);toastT=setTimeout(()=>t.className="toast",3200);}
 
-  let date;
-
-  /*
-    SQLite CURRENT_TIMESTAMP
-    αποθηκεύεται ως UTC:
-    YYYY-MM-DD HH:MM:SS
-  */
-
-  if(
-    typeof value === "string" &&
-    /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value)
-  ){
-
-    date =
-      new Date(
-        value.replace(" ", "T") + "Z"
-      );
-
-  }else{
-
-    date =
-      new Date(value);
-
-  }
-
-  if(
-    Number.isNaN(
-      date.getTime()
-    )
-  ){
-
-    return value;
-
-  }
-
-  return new Intl.DateTimeFormat(
-    "el-GR",
-    {
-      timeZone: "Europe/Athens",
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false
-    }
-  ).format(date);
-
+function ask(text,title="Επιβεβαίωση",yes="Ναι"){
+  return new Promise(res=>{
+    $("askTitle").textContent=title;$("askText").textContent=text;$("askYes").textContent=yes;
+    $("askDialog").classList.add("show");
+    const done=v=>{$("askDialog").classList.remove("show");$("askYes").onclick=$("askNo").onclick=null;res(v);};
+    $("askYes").onclick=()=>done(true);$("askNo").onclick=()=>done(false);
+  });
 }
 
-/* =========================================================
-   API
-========================================================= */
-
-async function api(
-  url,
-  options = {}
-){
-
-  const response =
-    await fetch(
-      url,
-      {
-
-        ...options,
-
-        headers:{
-
-          "x-admin-password":
-            password,
-
-          ...(options.headers || {})
-
-        },
-
-        cache:
-          "no-store"
-
-      }
-    );
-
-
-  const data =
-    await response
-      .json()
-      .catch(
-        () => ({})
-      );
-
-
-  if(
-    !response.ok
-  ){
-
-    throw new Error(
-      data.error ||
-      "Παρουσιάστηκε σφάλμα."
-    );
-
-  }
-
-
-  return data;
-
+class AuthError extends Error{}
+async function api(url,opts={}){
+  const r=await fetch(url,{credentials:"same-origin",...opts,headers:{"Content-Type":"application/json",...(opts.headers||{})}});
+  const d=await r.json().catch(()=>({}));
+  if(r.status===401)throw new AuthError(d.error||"Η σύνδεση έληξε.");
+  if(!r.ok)throw new Error(d.error||("Σφάλμα "+r.status));
+  return d;
 }
 
-
-/* =========================================================
-   LOGIN
-========================================================= */
-
-async function login(){
-
-  password =
-    document
-      .getElementById(
-        "password"
-      )
-      .value
-      .trim();
-
-
-  if(!password){
-
-    document
-      .getElementById(
-        "loginError"
-      )
-      .textContent =
-        "Βάλε τον κωδικό διαχειριστή.";
-
-    return;
-
-  }
-
-
+/* ---------- Σύνδεση ---------- */
+function showApp(on){
+  $("loginView").classList.toggle("hidden",on);
+  $("appView").classList.toggle("hidden",!on);
+  $("topActions").classList.toggle("hidden",!on);
+}
+async function login(e){
+  e&&e.preventDefault();
+  const password=$("pw").value.trim();
+  $("loginErr").style.display="none";
+  if(!password){$("loginErr").textContent="Βάλε τον κωδικό.";$("loginErr").style.display="block";return;}
+  $("loginBtn").disabled=true;$("loginBtn").textContent="Σύνδεση...";
   try{
-
-    await api(
-      "/api/admin/summary"
-    );
-
-
-    document
-      .getElementById(
-        "loginView"
-      )
-      .classList
-      .add("hidden");
-
-
-    document
-      .getElementById(
-        "appView"
-      )
-      .classList
-      .remove("hidden");
-
-
-    document
-      .getElementById(
-        "loginError"
-      )
-      .textContent = "";
-
-
+    await api("/api/premium/admin/login",{method:"POST",body:JSON.stringify({password})});
+    $("pw").value="";
+    showApp(true);
     await refreshAll();
-
-
-  }catch(error){
-
-    document
-      .getElementById(
-        "loginError"
-      )
-      .textContent =
-        error.message ||
-        "Μη έγκυρος κωδικός.";
-
-  }
-
+    startTimer();
+  }catch(err){
+    $("loginErr").textContent=err.message||"Λάθος κωδικός.";$("loginErr").style.display="block";
+  }finally{$("loginBtn").disabled=false;$("loginBtn").textContent="Είσοδος";}
 }
+async function logout(){
+  try{await api("/api/premium/admin/logout",{method:"POST"});}catch(e){}
+  stopTimer();showApp(false);$("pw").focus();
+}
+function onAuthLost(){stopTimer();showApp(false);$("loginErr").textContent="Η σύνδεση έληξε. Συνδέσου ξανά.";$("loginErr").style.display="block";}
 
-
-/* =========================================================
-   REFRESH ALL
-========================================================= */
-
-async function refreshAll(){
-
+/* ---------- Δεδομένα ---------- */
+async function refreshAll(silent){
+  if(state.busy)return;state.busy=true;
+  if(!silent)$("refreshBtn").innerHTML='<span class="spinner"></span>';
   try{
+    const [slots,history,summary]=await Promise.all([api("/api/admin/slots"),api("/api/admin/history"),api("/api/admin/summary")]);
+    state.slots=Array.isArray(slots)?slots:[];state.history=Array.isArray(history)?history:[];state.summary=summary||{};
+    renderStats();renderChips();renderSlots();renderHistory();
+    $("updated").textContent="Τελευταία ενημέρωση "+new Date().toLocaleTimeString("el-GR",{hour:"2-digit",minute:"2-digit"});
+  }catch(e){
+    if(e instanceof AuthError)onAuthLost();else if(!silent)toast(e.message,"err");
+  }finally{state.busy=false;$("refreshBtn").textContent="Ανανέωση";}
+}
+function startTimer(){stopTimer();state.timer=setInterval(()=>{
+  if(document.hidden)return;
+  if(document.querySelector(".dialog.show,.modal.show"))return;
+  refreshAll(true);
+},30000);}
+function stopTimer(){clearInterval(state.timer);state.timer=null;}
 
-    const [
-      slots,
-      history,
-      summary
-    ] =
+function renderStats(){
+  const s=state.summary||{};
+  const upcoming=state.slots.reduce((n,x)=>n+(x.bookings?.length||0),0);
+  const items=[
+    ["Σήμερα",s.todayBookings??0,"accent","today"],
+    ["Mini σήμερα (άτομα)",s.todayMiniPeople??0],
+    ["Personal σήμερα",s.todayPT??0],
+    ["Επόμενα ραντεβού",upcoming,"","all"],
+    ["Πελάτες",s.uniqueCustomers??0],
+    ["Ακυρώσεις",s.totalCancellations??0,"","cancel"]
+  ];
+  $("stats").innerHTML=items.map(([k,v,c,act])=>`<div class="stat ${c||""} ${act?"clickable":""}" ${act?`data-act="${act}"`:""}><small>${k}</small><b>${esc(v)}</b></div>`).join("");
+}
 
-      await Promise.all([
-
-        api(
-          "/api/admin/slots"
-        ),
-
-        api(
-          "/api/admin/history"
-        ),
-
-        api(
-          "/api/admin/summary"
-        )
-
-      ]);
-
-
-    upcomingRows =
-      slots;
-
-    historyRows =
-      history;
-
-
-    document
-      .getElementById(
-        "todayBookings"
-      )
-      .textContent =
-        summary.todayBookings;
-
-
-    document
-      .getElementById(
-        "todayMini"
-      )
-      .textContent =
-        summary.todayMiniPeople;
-
-
-    document
-      .getElementById(
-        "todayPT"
-      )
-      .textContent =
-        summary.todayPT;
-
-
-    document
-      .getElementById(
-        "totalBookings"
-      )
-      .textContent =
-        summary.totalBookings;
-
-
-    document
-      .getElementById(
-        "totalMini"
-      )
-      .textContent =
-        summary.totalMiniPeople;
-
-
-    document
-      .getElementById(
-        "uniqueCustomers"
-      )
-      .textContent =
-        summary.uniqueCustomers;
-
-
-    document
-      .getElementById(
-        "totalCancellations"
-      )
-      .textContent =
-        summary.totalCancellations;
-
-
-    renderUpcoming();
-
-    renderHistory();
-
-
-  }catch(error){
-
-    console.error(
-      error
-    );
-
-    alert(
-      error.message ||
-      "Δεν ήταν δυνατή η ανανέωση."
-    );
-
+/* ---------- Πρόγραμμα ---------- */
+function renderChips(){
+  const today=athensToday();
+  const counts={};
+  for(const s of state.slots){counts[s.date]=(counts[s.date]||0)+(s.bookings?.length||0);}
+  const days=[];
+  for(let i=0;i<15&&days.length<14;i++){const d=addDays(today,i);if(dow(d)!==0)days.push(d);}
+  if(!state.day)state.day=today;
+  let html=`<button type="button" class="chip wide ${state.day==="all"?"active":""}" data-day="all"><small>Όλες</small><b>${Object.values(counts).reduce((a,b)=>a+b,0)}</b></button>`;
+  html+=days.map(d=>`<button type="button" class="chip ${state.day===d?"active":""}" data-day="${d}">
+    <small>${d===today?"Σήμερα":DAYS_S[dow(d)]}</small><b>${Number(d.slice(8))}</b>${counts[d]?`<span class="tag blue" style="margin:2px 0 0;padding:0 7px;font-size:11px">${counts[d]}</span>`:""}</button>`).join("");
+  $("dayChips").innerHTML=html;
+}
+function filteredSlots(){
+  return state.slots.filter(s=>{
+    if(state.day&&state.day!=="all"&&s.date!==state.day)return false;
+    if(state.service&&s.service!==state.service)return false;
+    const n=s.bookings?.length||0;
+    if(state.status==="booked"&&!n)return false;
+    if(state.status==="available"&&s.remaining<=0)return false;
+    return true;
+  });
+}
+function renderSlots(){
+  const rows=filteredSlots();
+  if(!rows.length){
+    $("slotsOut").innerHTML=`<div class="empty">${state.day&&state.day!=="all"&&dow(state.day)===0?"Κυριακή — κλειστά.":"Δεν υπάρχουν ώρες με αυτά τα φίλτρα."}</div>`;return;
   }
-
-}
-
-
-/* =========================================================
-   TODAY
-========================================================= */
-
-function today(){
-
-  const d =
-    new Date();
-
-
-  const local =
-    new Date(
-      d.getTime() -
-      d.getTimezoneOffset()
-      * 60000
-    );
-
-
-  document
-    .getElementById(
-      "dateFilter"
-    )
-    .value =
-      local
-        .toISOString()
-        .slice(
-          0,
-          10
-        );
-
-
-  renderUpcoming();
-
-}
-
-
-/* =========================================================
-   CLEAR UPCOMING
-========================================================= */
-
-function clearFilters(){
-
-  document
-    .getElementById(
-      "dateFilter"
-    )
-    .value = "";
-
-
-  document
-    .getElementById(
-      "serviceFilter"
-    )
-    .value = "";
-
-
-  document
-    .getElementById(
-      "statusFilter"
-    )
-    .value = "";
-
-
-  renderUpcoming();
-
-}
-
-
-/* =========================================================
-   TABS
-========================================================= */
-
-function showTab(
-  tab
-){
-
-  document
-    .getElementById(
-      "upcomingPanel"
-    )
-    .classList
-    .toggle(
-      "hidden",
-      tab !== "upcoming"
-    );
-
-
-  document
-    .getElementById(
-      "historyPanel"
-    )
-    .classList
-    .toggle(
-      "hidden",
-      tab !== "history"
-    );
-
-
-  document
-    .getElementById(
-      "tabUpcoming"
-    )
-    .classList
-    .toggle(
-      "active",
-      tab === "upcoming"
-    );
-
-
-  document
-    .getElementById(
-      "tabHistory"
-    )
-    .classList
-    .toggle(
-      "active",
-      tab === "history"
-    );
-
-}
-
-
-/* =========================================================
-   UPCOMING
-========================================================= */
-
-function renderUpcoming(){
-
-  const date =
-    document
-      .getElementById(
-        "dateFilter"
-      )
-      .value;
-
-
-  const service =
-    document
-      .getElementById(
-        "serviceFilter"
-      )
-      .value;
-
-
-  const status =
-    document
-      .getElementById(
-        "statusFilter"
-      )
-      .value;
-
-
-  let rows =
-    upcomingRows
-      .filter(
-        row =>
-          !date ||
-          row.date === date
-      )
-      .filter(
-        row =>
-          !service ||
-          row.service === service
-      );
-
-
-  rows =
-    rows.filter(
-      row => {
-
-        const bookings =
-          Number(
-            row.booking_count ||
-            0
-          );
-
-
-        const capacity =
-          Number(
-            row.capacity ||
-            0
-          );
-
-
-        if(
-          status ===
-          "available"
-        ){
-
-          return (
-            bookings === 0
-          );
-
-        }
-
-
-        if(
-          status ===
-          "booked"
-        ){
-
-          return (
-            bookings > 0 &&
-            bookings < capacity
-          );
-
-        }
-
-
-        if(
-          status ===
-          "full"
-        ){
-
-          return (
-            bookings >= capacity
-          );
-
-        }
-
-
-        return true;
-
-      }
-    );
-
-
-  const body =
-    document
-      .getElementById(
-        "upcomingBody"
-      );
-
-
-  if(
-    !rows.length
-  ){
-
-    body.innerHTML = `
-
-      <tr>
-
-        <td
-          colspan="7"
-          class="empty"
-        >
-
-          Δεν υπάρχουν ώρες
-          με τα συγκεκριμένα φίλτρα.
-
-        </td>
-
-      </tr>
-
-    `;
-
-    return;
-
+  const byDay=new Map();
+  for(const s of rows){if(!byDay.has(s.date))byDay.set(s.date,[]);byDay.get(s.date).push(s);}
+  let html="";
+  for(const [d,list] of byDay){
+    const n=list.reduce((a,s)=>a+(s.bookings?.length||0),0);
+    html+=`<div class="day-head"><h3>${esc(niceDate(d))}</h3><span class="muted">${n} ${n===1?"ραντεβού":"ραντεβού"}</span></div><div class="slots">`;
+    html+=list.map(slotCard).join("");
+    html+="</div>";
   }
-
-
-  body.innerHTML =
-
-    rows.map(
-      row => {
-
-        const bookings =
-          Number(
-            row.booking_count ||
-            0
-          );
-
-
-        const capacity =
-          Number(
-            row.capacity ||
-            0
-          );
-
-
-        const full =
-          bookings >=
-          capacity;
-
-
-        let pill;
-
-
-        if(full){
-
-          pill = `
-
-            <span class="pill full">
-
-              ΓΕΜΑΤΗ
-              ${bookings}/${capacity}
-
-            </span>
-
-          `;
-
-        }else if(
-          bookings
-        ){
-
-          pill = `
-
-            <span class="pill booked">
-
-              ${bookings}/${capacity}
-              ΚΛΕΙΣΜΕΝΑ
-
-            </span>
-
-          `;
-
-        }else{
-
-          pill = `
-
-            <span class="pill open">
-
-              ΔΙΑΘΕΣΙΜΗ
-
-            </span>
-
-          `;
-
-        }
-
-
-        const customers =
-
-          (row.bookings || [])
-            .map(
-              booking => `
-
-                <div
-                  style="margin-bottom:7px"
-                >
-
-                  <button
-
-                    class="name-btn"
-
-                    onclick='openCustomer(
-                      ${JSON.stringify(
-                        booking.name
-                      )},
-                      ${JSON.stringify(
-                        booking.phone
-                      )}
-                    )'
-                  >
-
-                    ${esc(
-                      booking.name
-                    )}
-
-                  </button>
-
-
-                  <small
-                    style="
-                      display:block;
-                      color:#888
-                    "
-                  >
-
-                    ${esc(
-                      booking.phone
-                    )}
-
-                  </small>
-
-                </div>
-
-              `
-            )
-            .join("")
-
-          ||
-
-          `
-            <span
-              style="color:#777"
-            >
-              —
-            </span>
-          `;
-
-
-        const actions =
-
-          (row.bookings || [])
-            .map(
-              booking => `
-
-                <button
-
-                  class="btn danger"
-
-                  style="margin:2px"
-
-                  onclick="
-                    cancelBooking(
-                      ${Number(
-                        booking.id
-                      )}
-                    )
-                  "
-                >
-
-                  ΑΚΥΡΩΣΗ
-                  #${Number(
-                    booking.id
-                  )}
-
-                </button>
-
-              `
-            )
-            .join("")
-
-          ||
-
-          `
-            <span
-              style="color:#777"
-            >
-              —
-            </span>
-          `;
-
-
-        return `
-
-          <tr>
-
-            <td>
-              ${formatDate(
-                row.date
-              )}
-            </td>
-
-
-            <td>
-
-              <strong>
-                ${esc(
-                  row.time
-                )}
-              </strong>
-
-            </td>
-
-
-            <td>
-              ${esc(
-                row.service
-              )}
-            </td>
-
-
-            <td>
-
-              ${bookings}/${capacity}
-
-            </td>
-
-
-            <td>
-
-              ${pill}
-
-            </td>
-
-
-            <td>
-
-              ${customers}
-
-            </td>
-
-
-            <td>
-
-              ${actions}
-
-            </td>
-
-          </tr>
-
-        `;
-
-      }
-    )
-    .join("");
-
+  $("slotsOut").innerHTML=html;
+}
+function slotCard(s){
+  const n=s.bookings?.length||0, cap=s.capacity||1, full=s.remaining<=0;
+  const cls=full?"full":(n?"booked":"");
+  const status=full?`<span class="tag ok">Πλήρες</span>`:(n?`<span class="tag blue">${n}/${cap}</span>`:`<span class="tag">Ελεύθερη</span>`);
+  const people=(s.bookings||[]).map(b=>`<div class="person">
+      <div class="grow"><b data-cust="${esc(b.name)}" data-phone="${esc(b.phone)}">${esc(b.name)}</b><a href="tel:${esc(digits(b.phone))}">${esc(b.phone)}</a></div>
+      <button type="button" class="sm" data-cust="${esc(b.name)}" data-phone="${esc(b.phone)}">Καρτέλα</button>
+      <button type="button" class="sm danger" data-cancel="${Number(b.id)}" data-label="${esc(b.name)} — ${esc(shortDate(s.date))} ${esc(s.time)}">Ακύρωση</button>
+    </div>`).join("");
+  return `<div class="slot ${cls}">
+    <div class="slot-top">
+      <div class="slot-time">${esc(s.time)}</div>
+      <div class="grow"><div><span class="tag ${s.service==="Mini Group"?"warn":""}">${svcShort(s.service)}</span>${status}</div>
+      ${cap>1?`<div class="cap"><i style="width:${Math.min(100,n/cap*100)}%"></i></div>`:""}</div>
+    </div>
+    ${people?`<div class="people">${people}</div>`:""}
+    ${!full?`<button type="button" class="sm" data-book="${Number(s.id)}">+ Κράτηση για πελάτη</button>`:""}
+  </div>`;
 }
 
-
-/* =========================================================
-   HISTORY SEARCH
-========================================================= */
-
+/* ---------- Ιστορικό ---------- */
+function histFiltered(){
+  const q=$("hSearch").value.trim().toLowerCase(), qd=digits(q);
+  const sv=$("hService").value, dt=$("hDate").value;
+  return state.history.filter(h=>{
+    if(sv&&h.service!==sv)return false;
+    if(dt&&h.date!==dt)return false;
+    if(state.hAction&&h.action!==state.hAction)return false;
+    if(q){const okName=String(h.name||"").toLowerCase().includes(q);const okPhone=qd.length>=3&&digits(h.phone).includes(qd);if(!okName&&!okPhone)return false;}
+    return true;
+  });
+}
 function renderHistory(){
-
-  /*
-    Πολύ σημαντικό:
-
-    Δεν ψάχνουμε μόνο το όνομα.
-
-    Ψάχνουμε:
-
-    - όνομα
-    - μέρος ονόματος
-    - τηλέφωνο
-    - μέρος τηλεφώνου
-
-    και χειριζόμαστε σωστά
-    κενά / σύμβολα.
-  */
-
-  const rawSearch =
-    document
-      .getElementById(
-        "historySearch"
-      )
-      .value
-      .trim();
-
-
-  const search =
-    normalizeText(
-      rawSearch
-    );
-
-
-  const searchDigits =
-    onlyDigits(
-      rawSearch
-    );
-
-
-  const service =
-    document
-      .getElementById(
-        "historyService"
-      )
-      .value;
-
-
-  const date =
-    document
-      .getElementById(
-        "historyDate"
-      )
-      .value;
-
-
-  let rows =
-    historyRows
-      .filter(
-        row =>
-          !service ||
-          row.service ===
-            service
-      )
-      .filter(
-        row =>
-          !date ||
-          row.date === date
-      );
-
-
-  /*
-    Αν υπάρχει αναζήτηση,
-    εφαρμόζουμε OR:
-
-    όνομα
-    Ή
-    τηλέφωνο
-  */
-
-  if(
-    rawSearch
-  ){
-
-    rows =
-      rows.filter(
-        row => {
-
-          const name =
-            normalizeText(
-              row.name
-            );
-
-
-          const phone =
-            onlyDigits(
-              row.phone
-            );
-
-
-          const nameMatch =
-            search.length > 0 &&
-            name.includes(
-              search
-            );
-
-
-          const phoneMatch =
-            searchDigits.length > 0 &&
-            phone.includes(
-              searchDigits
-            );
-
-
-          return (
-            nameMatch ||
-            phoneMatch
-          );
-
-        }
-      );
-
-  }
-
-
-  const body =
-    document
-      .getElementById(
-        "historyBody"
-      );
-
-
-  if(
-    !rows.length
-  ){
-
-    body.innerHTML = `
-
-      <tr>
-
-        <td
-          colspan="7"
-          class="empty"
-        >
-
-          Δεν βρέθηκαν
-          κρατήσεις ή ακυρώσεις.
-
-        </td>
-
-      </tr>
-
-    `;
-
-    return;
-
-  }
-
-
-  body.innerHTML =
-
-    rows.map(
-      row => {
-
-        const cancelled =
-          row.action ===
-          "CANCELLED";
-
-
-        const status =
-          cancelled
-
-            ?
-
-          `
-            <span
-              class="pill cancel"
-            >
-              ΑΚΥΡΩΘΗΚΕ
-            </span>
-          `
-
-            :
-
-          `
-            <span
-              class="pill open"
-            >
-              ΚΡΑΤΗΘΗΚΕ
-            </span>
-          `;
-
-
-        return `
-
-          <tr>
-
-
-            <td>
-
-              ${formatDate(
-                row.date
-              )}
-
-            </td>
-
-
-            <td>
-
-              <strong>
-
-                ${esc(
-                  row.time
-                )}
-
-              </strong>
-
-            </td>
-
-
-            <td>
-
-              ${esc(
-                row.service
-              )}
-
-            </td>
-
-
-            <td>
-
-              <button
-
-                class="name-btn"
-
-                onclick='openCustomer(
-                  ${JSON.stringify(
-                    row.name
-                  )},
-                  ${JSON.stringify(
-                    row.phone
-                  )}
-                )'
-              >
-
-                ${esc(
-                  row.name
-                )}
-
-              </button>
-
-            </td>
-
-
-            <td>
-
-              ${esc(
-                row.phone
-              )}
-
-            </td>
-
-
-            <td>
-
-              ${status}
-
-            </td>
-
-
-            <td>
-
-              #${Number(
-                row.booking_id
-              )}
-
-            </td>
-
-
-          </tr>
-
-        `;
-
-      }
-    )
-    .join("");
-
+  const rows=histFiltered();
+  const shown=rows.slice(0,state.hLimit);
+  $("histOut").innerHTML=shown.map(h=>`<div class="hist" data-cust="${esc(h.name)}" data-phone="${esc(h.phone)}">
+      <div class="when">${esc(shortDate(h.date))}<small>${esc(DAYS_S[dow(h.date)]||"")} ${esc(h.time||"")}</small></div>
+      <div class="grow"><b>${esc(h.name)}</b><span class="muted" style="font-size:13px">${esc(h.phone)} · ${svcShort(h.service)}</span></div>
+      <div style="text-align:right">${h.action==="CANCELLED"?'<span class="tag err">Ακύρωση</span>':'<span class="tag ok">Κράτηση</span>'}<div class="muted" style="font-size:11px;margin-top:2px">${esc(fmtUTC(h.created_at))}</div></div>
+    </div>`).join("")||`<div class="empty">Δεν βρέθηκαν εγγραφές.</div>`;
+  $("histMore").classList.toggle("hidden",rows.length<=state.hLimit);
+  $("histMore").textContent=`Εμφάνιση περισσότερων (${rows.length-shown.length})`;
 }
 
-
-/* =========================================================
-   CLEAR HISTORY
-========================================================= */
-
-function clearHistoryFilters(){
-
-  document
-    .getElementById(
-      "historySearch"
-    )
-    .value = "";
-
-
-  document
-    .getElementById(
-      "historyService"
-    )
-    .value = "";
-
-
-  document
-    .getElementById(
-      "historyDate"
-    )
-    .value = "";
-
-
-  renderHistory();
-
-}
-
-
-/* =========================================================
-   CUSTOMER PROFILE
-========================================================= */
-
-async function openCustomer(
-  name,
-  phone
-){
-
-  document
-    .getElementById(
-      "customerTitle"
-    )
-    .textContent =
-      name;
-
-
-  document
-    .getElementById(
-      "customerSub"
-    )
-    .textContent =
-      phone;
-
-
-  document
-    .getElementById(
-      "customerBody"
-    )
-    .innerHTML = `
-
-      <div class="empty">
-
-        Φόρτωση καρτέλας πελάτη...
-
+/* ---------- Καρτέλα πελάτη ---------- */
+async function openCustomer(name,phone){
+  $("custName").textContent=name;$("custPhone").innerHTML=`<a href="tel:${esc(digits(phone))}">${esc(phone)}</a>`;
+  $("custAvatar").textContent=initials(name);
+  $("custBody").innerHTML=`<div class="empty"><span class="spinner" style="display:inline-block"></span></div>`;
+  $("custModal").classList.add("show");
+  try{
+    const d=await api("/api/admin/customer?name="+encodeURIComponent(name)+"&phone="+encodeURIComponent(phone));
+    const active=d.active||[], hist=d.history||[];
+    const booked=hist.filter(h=>h.action==="BOOKED").length, canc=hist.filter(h=>h.action==="CANCELLED").length;
+    $("custBody").innerHTML=`
+      <div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+        <div class="stat accent"><small>Επόμενα</small><b>${active.length}</b></div>
+        <div class="stat"><small>Κρατήσεις</small><b>${booked}</b></div>
+        <div class="stat"><small>Ακυρώσεις</small><b>${canc}</b></div>
       </div>
+      <div class="cols keep2" style="margin-bottom:14px">
+        <a class="btn" href="tel:${esc(digits(phone))}">Κλήση</a>
+        <a class="btn" href="https://wa.me/${esc(digits(phone).length===10?"30"+digits(phone):digits(phone))}" target="_blank" rel="noopener">WhatsApp</a>
+      </div>
+      <div class="card"><h3 style="margin-bottom:6px">Επόμενα ραντεβού</h3>
+        ${active.map(a=>`<div class="row"><span><b>${esc(niceDate(a.date))}</b><br><small class="muted">${esc(a.time)} · ${svcShort(a.service)}</small></span>
+          <span><button type="button" class="sm danger" data-cancel="${Number(a.id)}" data-label="${esc(name)} — ${esc(shortDate(a.date))} ${esc(a.time)}">Ακύρωση</button></span></div>`).join("")||`<div class="muted">Κανένα επόμενο ραντεβού.</div>`}
+      </div>
+      <div class="card"><h3 style="margin-bottom:6px">Ιστορικό</h3>
+        ${hist.map(h=>`<div class="row"><span><b>${esc(shortDate(h.date))} ${esc(h.time||"")}</b><br><small class="muted">${svcShort(h.service)} · ${esc(fmtUTC(h.created_at))}</small></span>
+          <span>${h.action==="CANCELLED"?'<span class="tag err">Ακύρωση</span>':'<span class="tag ok">Κράτηση</span>'}</span></div>`).join("")||`<div class="muted">Χωρίς ιστορικό.</div>`}
+      </div>`;
+  }catch(e){
+    if(e instanceof AuthError){closeAll();onAuthLost();return;}
+    $("custBody").innerHTML=`<div class="error" style="display:block">${esc(e.message)}</div>`;
+  }
+}
 
-    `;
-
-
-  document
-    .getElementById(
-      "customerModal"
-    )
-    .classList
-    .add("show");
-
-
+/* ---------- Ενέργειες ---------- */
+async function cancelBooking(id,label,btn){
+  if(!(await ask(`Να ακυρωθεί το ραντεβού: ${label};`,"Ακύρωση ραντεβού","Ακύρωση")))return;
+  if(btn){btn.disabled=true;btn.textContent="...";}
   try{
-
-    const data =
-      await api(
-        `/api/admin/customer?name=${encodeURIComponent(
-          name
-        )}&phone=${encodeURIComponent(
-          phone
-        )}`
-      );
-
-
-    const active =
-      data.active || [];
-
-
-    const history =
-      data.history || [];
-
-
-    /*
-      ΕΝΕΡΓΑ ΡΑΝΤΕΒΟΥ
-    */
-
-    const activeHtml =
-
-      active.length
-
-        ?
-
-      active
-        .map(
-          row => `
-
-            <div
-              class="history-item"
-            >
-
-              <div>
-
-                <b>
-
-                  ${formatDate(
-                    row.date
-                  )}
-
-                </b>
-
-              </div>
-
-
-              <div>
-
-                ${esc(
-                  row.time
-                )}
-
-              </div>
-
-
-              <div>
-
-                ${esc(
-                  row.service
-                )}
-
-              </div>
-
-
-              <div>
-
-                <span
-                  class="pill open"
-                >
-
-                  ΕΝΕΡΓΟ
-
-                </span>
-
-              </div>
-
-            </div>
-
-          `
-        )
-        .join("")
-
-        :
-
-      `
-
-        <div class="empty">
-
-          Δεν υπάρχει
-          ενεργό ραντεβού.
-
-        </div>
-
-      `;
-
-
-    /*
-      ΟΛΟ ΤΟ ΙΣΤΟΡΙΚΟ
-    */
-
-    const historyHtml =
-
-      history.length
-
-        ?
-
-      history
-        .map(
-          row => {
-
-            const cancelled =
-              row.action ===
-              "CANCELLED";
-
-
-            const status =
-              cancelled
-
-                ?
-
-              `
-                <span
-                  class="pill cancel"
-                >
-                  ΑΚΥΡΩΘΗΚΕ
-                </span>
-              `
-
-                :
-
-              `
-                <span
-                  class="pill open"
-                >
-                  ΚΡΑΤΗΘΗΚΕ
-                </span>
-              `;
-
-
-            return `
-
-              <div
-                class="history-item"
-              >
-
-
-                <div>
-
-                  <b>
-
-                    ${formatDate(
-                      row.date
-                    )}
-
-                  </b>
-
-                </div>
-
-
-                <div>
-
-                  ${esc(
-                    row.time
-                  )}
-
-                </div>
-
-
-                <div>
-
-                  ${esc(
-                    row.service
-                  )}
-
-                  <br>
-
-                  <small
-                    style="
-                      color:#777
-                    "
-                  >
-
-                   Καταχώρηση:
-${esc(
-  formatDateTimeAthens(
-    row.created_at
-  )
-)}
-
-                  </small>
-
-                </div>
-
-
-                <div>
-
-                  ${status}
-
-                </div>
-
-
-              </div>
-
-            `;
-
-          }
-        )
-        .join("")
-
-        :
-
-      `
-
-        <div class="empty">
-
-          Δεν υπάρχει ιστορικό.
-
-        </div>
-
-      `;
-
-
-    document
-      .getElementById(
-        "customerBody"
-      )
-      .innerHTML = `
-
-
-        <div
-          class="customer-summary"
-        >
-
-
-          <div
-            class="info"
-          >
-
-            <label>
-              ΟΝΟΜΑ
-            </label>
-
-            <strong>
-
-              ${esc(
-                data.customer.name
-              )}
-
-            </strong>
-
-          </div>
-
-
-          <div
-            class="info"
-          >
-
-            <label>
-              ΤΗΛΕΦΩΝΟ
-            </label>
-
-            <strong>
-
-              ${esc(
-                data.customer.phone
-              )}
-
-            </strong>
-
-          </div>
-
-
-        </div>
-
-
-        <div
-          class="section-title"
-        >
-
-          ΕΝΕΡΓΑ ΡΑΝΤΕΒΟΥ
-          (${active.length})
-
-        </div>
-
-
-        ${activeHtml}
-
-
-        <div
-          class="section-title"
-        >
-
-          ΟΛΟ ΤΟ ΙΣΤΟΡΙΚΟ
-          (${history.length})
-
-        </div>
-
-
-        ${historyHtml}
-
-      `;
-
-
-  }catch(error){
-
-    document
-      .getElementById(
-        "customerBody"
-      )
-      .innerHTML = `
-
-        <div
-          class="empty"
-        >
-
-          ${esc(
-            error.message
-          )}
-
-        </div>
-
-      `;
-
+    await api("/api/admin/bookings/"+id,{method:"DELETE"});
+    toast("Το ραντεβού ακυρώθηκε.");
+    await refreshAll(true);
+    if($("custModal").classList.contains("show")){const n=$("custName").textContent,p=$("custPhone").textContent;openCustomer(n,p);}
+  }catch(e){
+    if(e instanceof AuthError)return onAuthLost();
+    toast(e.message,"err");if(btn){btn.disabled=false;btn.textContent="Ακύρωση";}
   }
-
 }
-
-
-/* =========================================================
-   CLOSE CUSTOMER
-========================================================= */
-
-function closeCustomer(){
-
-  document
-    .getElementById(
-      "customerModal"
-    )
-    .classList
-    .remove("show");
-
+let bookSlotId=null;
+function openBook(id){
+  const s=state.slots.find(x=>x.id===id);if(!s)return;
+  bookSlotId=id;
+  $("bookInfo").textContent=`${niceDate(s.date)} · ${s.time} · ${svcShort(s.service)}`;
+  $("bName").value="";$("bPhone").value="";
+  $("bookDialog").classList.add("show");setTimeout(()=>$("bName").focus(),50);
 }
-
-
-/* =========================================================
-   CANCEL
-========================================================= */
-
-async function cancelBooking(
-  id
-){
-
-  const confirmed =
-    confirm(
-      `Θέλεις σίγουρα να ακυρώσεις το ραντεβού #${id};\n\nΗ ακύρωση θα καταγραφεί μόνιμα στο ιστορικό.`
-    );
-
-
-  if(!confirmed){
-
-    return;
-
-  }
-
-
+async function submitBook(e){
+  e.preventDefault();
+  const name=$("bName").value.trim(), phone=$("bPhone").value.trim();
+  if(!name||digits(phone).length<10){toast("Βάλε ονοματεπώνυμο και σωστό κινητό.","err");return;}
+  const slot=state.slots.find(x=>x.id===bookSlotId);
+  if(slot&&(slot.bookings||[]).some(b=>digits(b.phone).slice(-10)===digits(phone).slice(-10))){toast("Αυτό το κινητό έχει ήδη κράτηση σε αυτή την ώρα.","err");return;}
+  $("bookSubmit").disabled=true;
   try{
-
-    await api(
-      `/api/admin/bookings/${id}`,
-      {
-        method:
-          "DELETE"
-      }
-    );
-
-
-    await refreshAll();
-
-
-    alert(
-      "Το ραντεβού ακυρώθηκε και καταγράφηκε στο ιστορικό."
-    );
-
-
-  }catch(error){
-
-    alert(
-      error.message ||
-      "Δεν ήταν δυνατή η ακύρωση."
-    );
-
-  }
-
+    await api("/api/book",{method:"POST",body:JSON.stringify({slot_id:bookSlotId,name,phone})});
+    $("bookDialog").classList.remove("show");
+    toast("Η κράτηση καταχωρήθηκε.");
+    await refreshAll(true);
+  }catch(err){
+    if(err instanceof AuthError){closeAll();return onAuthLost();}
+    toast(err.message,"err");
+  }finally{$("bookSubmit").disabled=false;}
 }
+function closeAll(){document.querySelectorAll(".modal.show,.dialog.show").forEach(x=>x.classList.remove("show"));}
 
-
-/* =========================================================
-   LOGOUT
-========================================================= */
-
-function logout(){
-
-  password = "";
-
-  upcomingRows = [];
-
-  historyRows = [];
-
-
-  closeCustomer();
-
-
-  document
-    .getElementById(
-      "password"
-    )
-    .value = "";
-
-
-  document
-    .getElementById(
-      "appView"
-    )
-    .classList
-    .add("hidden");
-
-
-  document
-    .getElementById(
-      "loginView"
-    )
-    .classList
-    .remove("hidden");
-
+function showTab(t){
+  document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===t));
+  $("tab-schedule").classList.toggle("hidden",t!=="schedule");
+  $("tab-history").classList.toggle("hidden",t!=="history");
 }
+function setSeg(segId,val){document.querySelectorAll("#"+segId+" button").forEach(b=>b.classList.toggle("active",b.dataset.v===val));}
 
+/* ---------- Συνδέσεις ---------- */
+document.addEventListener("DOMContentLoaded",async()=>{
+  $("loginForm").addEventListener("submit",login);
+  $("pwToggle").onclick=()=>{const p=$("pw");p.type=p.type==="password"?"text":"password";$("pwToggle").textContent=p.type==="password"?"Εμφάνιση":"Απόκρυψη";};
+  $("logoutBtn").onclick=logout;
+  $("refreshBtn").onclick=()=>refreshAll();
+  document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 
-/* =========================================================
-   ENTER TO LOGIN
-========================================================= */
+  $("dayChips").addEventListener("click",e=>{const c=e.target.closest("[data-day]");if(!c)return;state.day=c.dataset.day;renderChips();renderSlots();});
+  $("serviceSeg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;state.service=b.dataset.v;setSeg("serviceSeg",state.service);renderSlots();});
+  $("statusSeg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;state.status=b.dataset.v;setSeg("statusSeg",state.status);renderSlots();});
+  $("actionSeg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;state.hAction=b.dataset.v;setSeg("actionSeg",state.hAction);state.hLimit=60;renderHistory();});
 
-document
-  .getElementById(
-    "password"
-  )
-  .addEventListener(
-    "keydown",
-    event => {
+  let hT;["hSearch","hService","hDate"].forEach(id=>$(id).addEventListener("input",()=>{clearTimeout(hT);hT=setTimeout(()=>{state.hLimit=60;renderHistory();},150);}));
+  $("hClear").onclick=()=>{$("hSearch").value="";$("hService").value="";$("hDate").value="";state.hAction="";setSeg("actionSeg","");state.hLimit=60;renderHistory();};
+  $("histMore").onclick=()=>{state.hLimit+=60;renderHistory();};
 
-      if(
-        event.key ===
-        "Enter"
-      ){
+  $("stats").addEventListener("click",e=>{
+    const s=e.target.closest("[data-act]");if(!s)return;
+    const a=s.dataset.act;
+    if(a==="today"){state.day=athensToday();showTab("schedule");renderChips();renderSlots();}
+    if(a==="all"){state.day="all";state.status="booked";setSeg("statusSeg","booked");showTab("schedule");renderChips();renderSlots();}
+    if(a==="cancel"){state.hAction="CANCELLED";setSeg("actionSeg","CANCELLED");showTab("history");renderHistory();}
+  });
 
-        login();
+  document.body.addEventListener("click",e=>{
+    const cancel=e.target.closest("[data-cancel]");
+    if(cancel){cancelBooking(Number(cancel.dataset.cancel),cancel.dataset.label||"",cancel);return;}
+    const book=e.target.closest("[data-book]");
+    if(book){openBook(Number(book.dataset.book));return;}
+    const cust=e.target.closest("[data-cust]");
+    if(cust&&!e.target.closest("a")){openCustomer(cust.dataset.cust,cust.dataset.phone);return;}
+    const close=e.target.closest("[data-close]");
+    if(close){$(close.dataset.close).classList.remove("show");return;}
+    if(e.target.classList.contains("modal")||e.target.classList.contains("dialog")){if(e.target.id!=="askDialog")e.target.classList.remove("show");}
+  });
+  $("bookForm").addEventListener("submit",submitBook);
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"){if($("askDialog").classList.contains("show"))$("askNo").click();else closeAll();}});
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&state.timer)refreshAll(true);});
 
-      }
-
-    }
-  );
-
-
-/* =========================================================
-   AUTO REFRESH
-========================================================= */
-
-setInterval(
-  () => {
-
-    const app =
-      document
-        .getElementById(
-          "appView"
-        );
-
-
-    if(
-      !app
-        .classList
-        .contains(
-          "hidden"
-        )
-    ){
-
-      refreshAll();
-
-    }
-
-  },
-  30000
-);
-
+  // Αν υπάρχει ήδη ενεργή σύνδεση (π.χ. από Premium Admin), μπαίνει κατευθείαν.
+  try{
+    await api("/api/admin/summary");
+    showApp(true);await refreshAll();startTimer();
+  }catch(e){showApp(false);$("pw").focus();}
+});
 </script>
-
 </body>
-
 </html>

@@ -5,156 +5,187 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>APEX PREMIUM ADMIN</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#030b16">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Sans+Extra+Condensed:wght@600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/admin-ui.css?v=2">
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#090909;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-header{padding:18px 22px;border-bottom:1px solid #222;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:#090909f5;backdrop-filter:blur(14px);z-index:50}
-.brand{font-weight:900;letter-spacing:2px}.brand small{display:block;color:#888;font-size:10px;margin-top:5px}
-.wrap{max-width:1200px;margin:auto;padding:22px}
-.card{background:#111;border:1px solid #242424;border-radius:18px;padding:18px;margin:14px 0}
-.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
-.stat{padding:15px;border:1px solid #2a2a2a;border-radius:15px;background:#101010}
-.stat small{color:#888;font-size:9px}.stat b{display:block;font-size:24px;margin-top:6px}
-.toolbar{display:flex;gap:8px;flex-wrap:wrap}
-input,select,button{min-height:46px;border-radius:10px;border:1px solid #333;background:#090909;color:#fff;padding:10px 13px;font-size:15px}
-input,select{width:100%}
-button{cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-button:active{transform:scale(.98)}
-.primary{background:#fff;color:#000;border:0;font-weight:800}
-.clients{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-.client{border:1px solid #292929;border-radius:14px;padding:14px;cursor:pointer;touch-action:manipulation;user-select:none}
-.client:active{border-color:#fff}
-.customer-folder{border:1px solid #303030;border-radius:16px;background:#0d0d0d;overflow:hidden}
-.customer-folder-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:15px;cursor:pointer}
-.customer-folder-head:active{background:#151515}
-.folder-left{display:flex;align-items:center;gap:11px;min-width:0}
-.folder-icon{font-size:26px;line-height:1}
-.folder-title{font-weight:900;letter-spacing:.2px}
-.folder-phone{color:#999;font-size:13px;margin-top:3px}
-.folder-count{font-size:11px;color:#aaa;border:1px solid #333;border-radius:999px;padding:5px 8px;white-space:nowrap}
-.customer-folder-body{display:none;border-top:1px solid #222;padding:8px}
+.toolbar{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center}
+.clients{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.client{display:flex;flex-direction:column;justify-content:center;gap:2px;padding:14px 16px;border:1px solid var(--edge);background:var(--bg2);border-radius:16px;cursor:pointer;min-height:84px;user-select:none}
+.client:hover{border-color:var(--blue-hi)}
+.client .muted{font-size:13px!important}
+.customer-folder{border:1px solid var(--edge);border-radius:16px;background:var(--bg2);overflow:hidden}
+.customer-folder:hover{border-color:var(--edge2)}
+.customer-folder-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;cursor:pointer;min-height:72px}
+.customer-folder-head:hover{background:#0b1a30}
+.folder-left{display:flex;align-items:center;gap:12px;min-width:0}
+.folder-left>div{min-width:0}
+.folder-title{font-weight:800;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.folder-phone{color:var(--muted);font-size:13px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.folder-count{font-size:12px;font-weight:700;color:#bcd3ff;background:#0f2a55;border:1px solid #24508f;border-radius:999px;padding:4px 10px;white-space:nowrap}
+.customer-folder-body{display:none;border-top:1px solid var(--edge);padding:8px}
 .customer-folder.open .customer-folder-body{display:block}
-.folder-customer{padding:12px;border:1px solid #252525;border-radius:12px;margin:6px 0;cursor:pointer;background:#111}
-.folder-customer:active{border-color:#fff}
+.customer-folder.open .customer-folder-head{background:#0b1a30}
+.folder-customer{padding:12px 14px;border:1px solid var(--edge);border-radius:12px;margin:6px 0;cursor:pointer;background:var(--panel)}
+.folder-customer:hover{border-color:var(--blue-hi)}
 .folder-customer-name{font-weight:800}
-.folder-customer-meta{color:#999;font-size:12px;margin-top:4px}
-.muted{color:#999}
-.tag{display:inline-block;padding:5px 8px;border:1px solid #333;border-radius:999px;font-size:10px;margin:3px}
-.modal{position:fixed;inset:0;background:#000b;display:none;align-items:flex-end;justify-content:center;z-index:100}
-.modal.show{display:flex}
-.sheet{width:min(900px,100%);max-height:92vh;overflow:auto;background:#111;border:1px solid #333;border-radius:22px 22px 0 0;padding:20px}
-.row{display:flex;justify-content:space-between;gap:15px;padding:11px 0;border-bottom:1px solid #222}
-.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.login{max-width:420px;margin:12vh auto}
-.hidden{display:none!important}
-.error{display:none;background:#2a1111;border:1px solid #633;padding:12px;border-radius:10px;margin:10px 0}
-.notice{background:#151515;border:1px solid #333;padding:12px;border-radius:10px;margin:10px 0}
-.ok{background:#102410;border:1px solid #285728;padding:12px;border-radius:10px;margin:10px 0}
-.sectionBtn{width:100%;text-align:left;background:#111;border:1px solid #292929;font-size:18px;font-weight:800}
-#status{font-size:12px;color:#888;margin-top:10px}
-@media(max-width:800px){.grid{grid-template-columns:repeat(2,1fr)}.clients,.cols{grid-template-columns:1fr}.wrap{padding:12px}.card{padding:14px;border-radius:16px}.sheet{padding:14px;max-height:95vh}.sheet .card{margin:10px 0}.row{gap:10px;align-items:flex-start}.row>span:last-child,.row>b{text-align:right}.toolbar{flex-direction:column}.toolbar button{width:100%}header{padding:12px 14px}.brand{font-size:14px}header button{width:auto;font-size:12px;padding:8px 10px}}
-:root{color-scheme:dark;--admin-bg:#080d13;--admin-panel:#101822;--admin-line:#243342;--admin-blue:#3189ff;--admin-muted:#96a5b4}
-body{background:radial-gradient(ellipse at 50% -18%,#132438 0,transparent 42%),var(--admin-bg);color:#f5f8fb}
-header{background:rgba(8,13,19,.94);border-bottom-color:rgba(125,161,191,.16);box-shadow:0 8px 28px #0005}
-.brand{font-size:17px;letter-spacing:1.6px}.brand small{color:#8da2b6;letter-spacing:2.2px}
-.wrap{max-width:1320px;padding:24px}
-.card{background:linear-gradient(145deg,rgba(17,26,37,.97),rgba(12,18,26,.98));border-color:var(--admin-line);border-radius:20px;box-shadow:0 12px 30px rgba(0,0,0,.16)}
-.grid{gap:12px}.stat{background:linear-gradient(150deg,#111e2b,#0d151e);border-color:#26394b;border-top:2px solid #2e83df;min-width:0}.stat small{color:#9aaebf;font-size:10px;letter-spacing:.08em}.stat b{color:#f3f8ff;font-size:27px}
-.toolbar{align-items:center}.toolbar>input{flex:1 1 280px;width:auto}.toolbar>button{flex:0 0 auto}
-input,select,button{border-color:#304253;background:#0b121a;border-radius:12px;transition:border-color .18s ease,background .18s ease,transform .18s ease,box-shadow .18s ease}
-input::placeholder{color:#718296}input:focus,select:focus{outline:none;border-color:var(--admin-blue);box-shadow:0 0 0 3px rgba(49,137,255,.16)}
-button:hover:not(:disabled){border-color:#4c85bb;background:#142230}button:disabled{opacity:.55;cursor:not-allowed}
-.primary{background:linear-gradient(135deg,#eaf4ff,#cbdfff);color:#08111a!important;font-weight:900}.primary:hover:not(:disabled){background:linear-gradient(135deg,#fff,#e4f0ff);box-shadow:0 8px 22px rgba(42,130,230,.18)}
-.clients{gap:12px}.client{background:linear-gradient(145deg,#101a25,#0d141c);border-color:#2a3a49;border-radius:16px;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}.client:hover{transform:translateY(-2px);border-color:#4383b8;box-shadow:0 10px 24px rgba(0,0,0,.2)}
-.customer-folder{background:linear-gradient(145deg,#101a24,#0c131b);border-color:#2b3c4c;transition:border-color .18s ease,box-shadow .18s ease}.customer-folder:hover{border-color:#3c6f9c}.customer-folder-head{min-height:76px}.customer-folder-head:hover{background:#142130}.folder-title{font-size:16px}.folder-phone{color:#9aabba}.folder-count{border-color:#34526e;background:#112236;color:#b8d9f7}.customer-folder-body{border-top-color:#263747}.folder-customer{background:#0d151e;border-color:#263746}.folder-customer:hover{border-color:#4383b8}.folder-customer-meta{color:#91a2b3}
-.muted{color:var(--admin-muted)}.tag{border-color:#38516a;background:#132335;color:#c5def5;border-radius:999px;font-weight:700;letter-spacing:.02em}
-.sectionBtn{display:flex;align-items:center;justify-content:space-between;padding:15px 17px;border-radius:14px;background:linear-gradient(120deg,#121f2b,#101720);border-color:#2c4052;font-size:16px;letter-spacing:.03em}.sectionBtn:hover{background:#152638;border-color:#4383b8}
-.notice{background:#101a24;border-color:#2b4052;color:#b6c4d2}.error{background:#281719;border-color:#744044;color:#ffd9dc}.ok{background:#12241c;border-color:#34654d;color:#d4f4e0}
-.modal{align-items:center;padding:24px;background:rgba(2,6,10,.78);backdrop-filter:blur(8px)}.sheet{width:min(980px,100%);max-height:92vh;padding:24px;background:linear-gradient(145deg,#111a24,#0c1219);border-color:#344758;border-radius:22px;box-shadow:0 28px 90px rgba(0,0,0,.6)}.sheet>button:first-child{position:sticky;top:0;z-index:2;width:auto;background:#182635;border-color:#344d63}.sheet h2{font-size:26px;letter-spacing:.02em}.sheet h3{margin:0 0 12px;color:#eaf3fb;font-size:16px;letter-spacing:.04em}.sheet .card{background:linear-gradient(145deg,#101a24,#0c131b);border-color:#2a3d4d}
-.row{border-bottom-color:#253746}.cols{gap:12px}
-.login{margin:10vh auto;max-width:450px}.login h2{font-size:24px}.login #status{padding-top:12px;border-top:1px solid #223443}
-.service-type-card{border-color:#32648c;background:linear-gradient(145deg,#102033,#0c131b)}.service-type-card h3{color:#9bcfff}.service-type-card .cols{grid-template-columns:minmax(0,1fr) auto;align-items:center}.service-type-card select:disabled,.service-type-card button:disabled{opacity:.5;cursor:not-allowed}
-:focus-visible{outline:2px solid #7dbaff;outline-offset:3px}
-@media(max-width:1050px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:800px){.wrap{padding:12px}.card{margin:11px 0;padding:16px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.toolbar>input{width:100%;flex-basis:auto}.toolbar>button{width:100%}.modal{align-items:flex-end;padding:6px}.sheet{max-height:95vh;padding:16px 14px 20px;border-radius:22px 22px 0 0}.sheet h2{font-size:22px}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+.folder-customer-meta{color:var(--muted);font-size:13px;margin-top:3px}
+.sheet .card h3{margin-bottom:10px}
+.sheet .card>p.muted{margin:0 0 12px;font-size:14px}
+.sheet .card>button,.sheet .card>input,.sheet .card>select{width:100%}
+.sheet .card .cols>button{width:100%}
+.sheet .row span button{margin-top:6px}
+.sheet .row small{color:var(--muted)}
+.service-type-card{border-color:#24508f!important}
+#detail>h2{font-size:28px;margin:4px 0 2px}
+#detail>p.muted{margin:0 0 14px}
+.sub-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:6px}
+.sub-box{background:var(--bg2);border:1px solid var(--edge);border-radius:14px;padding:12px}
+.sub-box small{display:block;color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.sub-box b{display:block;font-family:var(--head);font-size:26px;line-height:1.1;margin-top:4px}
+.sub-box.hl{background:var(--blue-deep);border-color:var(--blue)}
+.sub-box.low{background:var(--errbg);border-color:#5a2230}
+.quick{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 2px}
+.quick button{min-height:36px;padding:6px 12px;font-size:13px}
+#detailMessage{position:sticky;top:76px;z-index:2}
+#pageError{display:none}
+@media(max-width:760px){
+  .toolbar{grid-template-columns:1fr 1fr}
+  .toolbar>input{grid-column:1/-1}
+  .clients{grid-template-columns:1fr}
+  .sub-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sheet .row{flex-wrap:wrap}
+  #detailMessage{top:68px}
+}
 </style>
 </head>
 <body>
 
-<header>
-  <div class="brand">
-    APEX TRAINING LAB
-    <small>PREMIUM ADMIN</small>
+<header class="topbar">
+  <div class="topbar-in">
+    <a class="brand" href="/admin-premium.html">
+      <img src="/assets/apex-mark.png" alt="">
+      <div><b>APEX Premium</b><span>Μέλη &amp; συνδρομές</span></div>
+    </a>
+    <div class="top-actions">
+      <button type="button" class="sm" id="bookingAdminBtn">Κρατήσεις</button>
+      <button type="button" class="sm ghost hidden" id="logoutBtn">Έξοδος</button>
+    </div>
   </div>
-  <button type="button" id="bookingAdminBtn">BOOKING ADMIN</button>
 </header>
 
-<div class="wrap">
-
-<section id="login" class="card login">
-  <h2>Premium Admin</h2>
-  <input id="pw" type="password" placeholder="Κωδικός διαχειριστή" autocomplete="current-password">
-  <button type="button" class="primary" id="loginBtn" style="width:100%;margin-top:10px">ΕΙΣΟΔΟΣ</button>
-  <div id="err" class="error"></div>
-  <div id="status">Ο κωδικός παραμένει μόνο στη μνήμη της σελίδας.</div>
+<section id="login" class="login-wrap">
+  <form class="login" id="loginForm" onsubmit="return false">
+    <img src="/assets/apex-mark.png" alt="APEX">
+    <h2>Premium Admin</h2>
+    <p>Μία σύνδεση για κρατήσεις και μέλη.</p>
+    <div class="pw-box">
+      <input id="pw" type="password" placeholder="Κωδικός διαχειριστή" autocomplete="current-password">
+      <button type="button" id="pwToggle">Εμφάνιση</button>
+    </div>
+    <button type="submit" class="primary" id="loginBtn">Είσοδος</button>
+    <div id="err" class="error"></div>
+    <div id="status" class="muted" style="font-size:12px;margin-top:12px">Η σύνδεση κρατάει 8 ώρες σε αυτή τη συσκευή.</div>
+  </form>
 </section>
 
-<section id="app" class="hidden">
+<main id="app" class="wrap hidden">
   <div id="pageError" class="error"></div>
   <div id="pageOk" class="ok hidden"></div>
 
-  <div class="grid" id="stats"></div>
+  <div class="stats" id="stats"></div>
 
   <div class="card">
     <div class="toolbar">
-      <input id="search" placeholder="Αναζήτηση πελάτη / τηλέφωνο">
-      <button type="button" id="refreshClientsBtn">ΑΝΑΝΕΩΣΗ ΠΕΛΑΤΩΝ</button>
-      <button type="button" id="programsBtn">ΠΡΟΓΡΑΜΜΑΤΑ</button>
+      <input id="search" type="search" placeholder="Αναζήτηση: όνομα ή τηλέφωνο">
+      <button type="button" class="primary" id="newClientBtn">+ Νέο μέλος</button>
+      <button type="button" id="refreshClientsBtn">Ανανέωση</button>
     </div>
   </div>
 
-  <div class="card">
-    <button type="button" class="sectionBtn" id="clientsBtn">ΠΕΛΑΤΕΣ</button>
-    <div id="clients" class="clients" style="margin-top:12px"></div>
+  <div class="tabs" role="tablist">
+    <button type="button" class="tab active" data-tab="pClients" id="clientsBtn">Πελάτες <span class="count" id="cntClients">0</span></button>
+    <button type="button" class="tab" data-tab="pLow" id="lowClientsBtn">Μένουν ≤2 <span class="count" id="cntLow">0</span></button>
+    <button type="button" class="tab" data-tab="pActive" id="activeMembersBtn">Ενεργά <span class="count" id="cntActive">0</span></button>
+    <button type="button" class="tab" data-tab="pExpired" id="expiredMembersBtn">Ληγμένα <span class="count" id="cntExpired">0</span></button>
+    <button type="button" class="tab" data-tab="pPrograms" id="programsBtn">Προγράμματα</button>
   </div>
 
-  <div class="card">
-    <button type="button" class="sectionBtn" id="lowClientsBtn">ΑΠΟ 2 ΚΑΙ ΚΑΤΩ</button>
-    <p class="muted" style="margin:10px 0 0">Αυτόματη λίστα πελατών με 2, 1 ή 0 προπονήσεις υπόλοιπο.</p>
-    <div id="lowClients" class="clients" style="margin-top:12px"></div>
-  </div>
+  <section class="card tabpane" id="pClients">
+    <p class="muted" style="margin:0 0 12px;font-size:14px">Κάθε φάκελος είναι ένα κινητό. Πάτα τον για να δεις τα ονόματα και μετά άνοιξε την καρτέλα.</p>
+    <div id="clients" class="clients"></div>
+  </section>
 
-  <div class="card">
-    <button type="button" class="sectionBtn" id="activeMembersBtn">ΕΝΕΡΓΑ ΜΕΛΗ</button>
-    <div id="activeMembers" class="clients" style="margin-top:12px"></div>
-  </div>
+  <section class="card tabpane hidden" id="pLow">
+    <p class="muted" style="margin:0 0 12px;font-size:14px">Μέλη με 2, 1 ή 0 προπονήσεις υπόλοιπο. Καλή στιγμή για ανανέωση.</p>
+    <div id="lowClients" class="clients"></div>
+  </section>
 
-  <div class="card">
-    <button type="button" class="sectionBtn" id="expiredMembersBtn">ΛΗΓΜΕΝΕΣ ΣΥΝΔΡΟΜΕΣ</button>
-    <div id="expiredMembers" class="clients" style="margin-top:12px"></div>
-  </div>
+  <section class="card tabpane hidden" id="pActive">
+    <p class="muted" style="margin:0 0 12px;font-size:14px">Ενεργές συνδρομές, πρώτα όσες λήγουν νωρίτερα.</p>
+    <div id="activeMembers" class="clients"></div>
+  </section>
 
-  <div class="card">
-    <h2>Δημιουργία προγράμματος</h2>
+  <section class="card tabpane hidden" id="pExpired">
+    <p class="muted" style="margin:0 0 12px;font-size:14px">Μέλη με συνδρομή που έχει λήξει.</p>
+    <div id="expiredMembers" class="clients"></div>
+  </section>
+
+  <section class="card tabpane hidden" id="pPrograms">
+    <h3 style="margin-bottom:12px">Νέο πρόγραμμα</h3>
     <div class="cols">
-      <input id="pname" placeholder="Όνομα προγράμματος">
-      <select id="pdays"><option value="2">2 ημέρες</option><option value="3">3 ημέρες</option></select>
-      <input id="pdesc" placeholder="Περιγραφή">
-      <button type="button" class="primary" id="createProgramBtn">ΔΗΜΙΟΥΡΓΙΑ</button>
+      <label class="field"><span>Όνομα</span><input id="pname" placeholder="π.χ. Δύναμη Α"></label>
+      <label class="field"><span>Ημέρες / εβδομάδα</span><select id="pdays"><option value="2">2 ημέρες</option><option value="3">3 ημέρες</option></select></label>
+      <label class="field"><span>Περιγραφή</span><input id="pdesc" placeholder="Προαιρετικά"></label>
+      <div class="field"><span>&nbsp;</span><button type="button" class="primary" id="createProgramBtn">Δημιουργία</button></div>
     </div>
+    <h3 style="margin:20px 0 4px">Προγράμματα</h3>
     <div id="programs"></div>
-  </div>
-</section>
-</div>
+  </section>
+</main>
 
 <div id="modal" class="modal">
   <div class="sheet">
-    <button type="button" id="closeModalBtn">ΚΛΕΙΣΙΜΟ ✕</button>
+    <div class="sheet-head">
+      <div class="grow"><span class="label">Καρτέλα μέλους</span></div>
+      <button type="button" class="close-x" id="closeModalBtn" aria-label="Κλείσιμο">&times;</button>
+    </div>
     <div id="detailMessage" class="hidden"></div>
     <div id="detail"></div>
   </div>
 </div>
+
+<div class="dialog" id="newClientDialog">
+  <form class="dialog-box" id="newClientForm" onsubmit="return false">
+    <h3>Νέο μέλος</h3>
+    <p>Το κινητό πρέπει να είναι το ίδιο με αυτό που κλείνει ραντεβού.</p>
+    <label class="field" style="margin-bottom:10px"><span>Ονοματεπώνυμο</span><input id="ncName" autocomplete="off"></label>
+    <label class="field" style="margin-bottom:10px"><span>Κινητό</span><input id="ncPhone" type="tel" inputmode="tel" autocomplete="off"></label>
+    <label class="field" style="margin-bottom:10px"><span>Email (προαιρετικά)</span><input id="ncEmail" type="email" autocomplete="off"></label>
+    <label class="field" style="margin-bottom:16px"><span>Κωδικός εφαρμογής (προαιρετικά, 6+)</span><input id="ncPass" type="text" autocomplete="off"></label>
+    <div class="dialog-actions">
+      <button type="button" id="ncCancel">Άκυρο</button>
+      <button type="submit" class="primary" id="ncSave">Δημιουργία</button>
+    </div>
+  </form>
+</div>
+
+<div class="dialog" id="askDialog">
+  <div class="dialog-box">
+    <h3 id="askTitle">Επιβεβαίωση</h3>
+    <p id="askText"></p>
+    <div class="dialog-actions">
+      <button type="button" id="askNo">Άκυρο</button>
+      <button type="button" class="danger" id="askYes">Ναι</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 "use strict";
@@ -179,23 +210,63 @@ async function api(url, opts = {}) {
 
   const d = await r.json().catch(() => ({}));
 
+  if (r.status === 401) { onAuthLost(); throw new Error(d.error || "Η σύνδεση έληξε."); }
   if (!r.ok) throw new Error(d.error || ("HTTP " + r.status));
   return d;
 }
 
+let toastTimer;
+function toast(msg, type = "ok") {
+  const t = $("toast");
+  t.textContent = msg;
+  t.className = "toast show " + type;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.className = "toast", 3400);
+}
+function modalOpen() { return $("modal").classList.contains("show"); }
+function ask(text, title = "Επιβεβαίωση", yes = "Ναι") {
+  return new Promise(res => {
+    $("askTitle").textContent = title;
+    $("askText").textContent = text;
+    $("askYes").textContent = yes;
+    $("askDialog").classList.add("show");
+    const done = v => { $("askDialog").classList.remove("show"); $("askYes").onclick = $("askNo").onclick = null; res(v); };
+    $("askYes").onclick = () => done(true);
+    $("askNo").onclick = () => done(false);
+  });
+}
+function initials(n) {
+  return String(n || "?").trim().split(/\s+/).slice(0,2).map(x => x[0] || "").join("").toUpperCase() || "?";
+}
+function addMonths(iso, n) {
+  if (!iso) return "";
+  const [y,m,d] = iso.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1 + n, d));
+  if (dt.getUTCDate() !== d) dt.setUTCDate(0);
+  return dt.toISOString().slice(0,10);
+}
+function onAuthLost() {
+  adminPassword = "";
+  $("app").classList.add("hidden");
+  $("login").classList.remove("hidden");
+  $("logoutBtn").classList.add("hidden");
+  closeModal();
+  $("err").textContent = "Η σύνδεση έληξε. Συνδέσου ξανά.";
+  $("err").style.display = "block";
+}
 function showError(msg) {
-  $("pageError").textContent = msg || "Παρουσιάστηκε σφάλμα.";
-  $("pageError").style.display = "block";
-  $("pageOk").classList.add("hidden");
+  msg = msg || "Παρουσιάστηκε σφάλμα.";
+  if (/μη έγκυρος κωδικός|login required/i.test(msg)) return onAuthLost();
+  if (modalOpen()) showDetailError(msg);
+  toast(msg, "err");
 }
 function clearMessages() {
   $("pageError").style.display = "none";
   $("pageOk").classList.add("hidden");
 }
 function showOk(msg) {
-  $("pageOk").textContent = msg;
-  $("pageOk").classList.remove("hidden");
-  $("pageError").style.display = "none";
+  if (modalOpen()) showDetailOk(msg);
+  toast(msg, "ok");
 }
 
 function showDetailOk(msg) {
@@ -204,6 +275,9 @@ function showDetailOk(msg) {
   el.className = "ok";
   el.textContent = msg;
   el.style.display = "block";
+  toast(msg, "ok");
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.style.display = "none"; }, 5000);
 }
 
 function showDetailError(msg) {
@@ -212,6 +286,8 @@ function showDetailError(msg) {
   el.className = "error";
   el.textContent = msg || "Παρουσιάστηκε σφάλμα.";
   el.style.display = "block";
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.style.display = "none"; }, 7000);
 }
 function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, m => ({
@@ -241,8 +317,8 @@ async function login() {
     if (!r.ok) throw new Error(d.error || "Αποτυχία σύνδεσης.");
 
     adminPassword = password;
-    $("login").classList.add("hidden");
-    $("app").classList.remove("hidden");
+    $("pw").value = "";
+    enterApp();
     await refresh();
   } catch(e) {
     $("err").textContent = e.message;
@@ -250,18 +326,70 @@ async function login() {
   }
 }
 
+function enterApp() {
+  $("login").classList.add("hidden");
+  $("app").classList.remove("hidden");
+  $("logoutBtn").classList.remove("hidden");
+}
+
+async function logout() {
+  try { await fetch("/api/premium/admin/logout", {method:"POST", credentials:"same-origin"}); } catch(e) {}
+  adminPassword = "";
+  $("app").classList.add("hidden");
+  $("login").classList.remove("hidden");
+  $("logoutBtn").classList.add("hidden");
+  $("err").style.display = "none";
+  $("pw").focus();
+}
+
+function showTab(id) {
+  document.querySelectorAll(".tabs .tab").forEach(b => b.classList.toggle("active", b.dataset.tab === id));
+  document.querySelectorAll(".tabpane").forEach(p => p.classList.toggle("hidden", p.id !== id));
+}
+
+function updateCounts() {
+  $("cntClients").textContent = $("clients").querySelectorAll(".customer-folder").length;
+  $("cntLow").textContent = $("lowClients").querySelectorAll(".client").length;
+  $("cntActive").textContent = $("activeMembers").querySelectorAll(".client").length;
+  $("cntExpired").textContent = $("expiredMembers").querySelectorAll(".client").length;
+}
+
+async function createClient() {
+  const name = $("ncName").value.trim();
+  const phone = $("ncPhone").value.trim();
+  const email = $("ncEmail").value.trim();
+  const password = $("ncPass").value.trim();
+  if (!name) return toast("Βάλε ονοματεπώνυμο.", "err");
+  if (phone.replace(/\D/g, "").length < 10) return toast("Βάλε σωστό κινητό (10 ψηφία).", "err");
+  if (password && password.length < 6) return toast("Ο κωδικός θέλει τουλάχιστον 6 χαρακτήρες.", "err");
+  const btn = $("ncSave");
+  btn.disabled = true;
+  try {
+    const r = await api("/api/premium/admin/clients", {method:"POST", body:JSON.stringify({name, phone, email: email || undefined, password: password || undefined})});
+    $("newClientDialog").classList.remove("show");
+    ["ncName","ncPhone","ncEmail","ncPass"].forEach(id => $(id).value = "");
+    toast(r.existing ? "Το μέλος υπήρχε ήδη — άνοιξε η καρτέλα του." : "Το μέλος δημιουργήθηκε.");
+    await refresh();
+    if (r.id) await openClient(Number(r.id));
+  } catch(e) {
+    toast(e.message, "err");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 async function refresh() {
   clearMessages();
   try {
     const s = await api("/api/premium/admin/dashboard");
-    $("stats").innerHTML = Object.entries({
-      "ΠΕΛΑΤΕΣ":s.totalClients,
-      "ΕΝΕΡΓΟΙ":s.active,
-      "ΑΚΡΙΒΩΣ 2":s.exact2,
-      "2+":s.gt2,
-      "0":s.zero,
-      "ΛΗΓΜΕΝΕΣ":s.expired
-    }).map(([k,v]) => `<div class="stat"><small>${k}</small><b>${v}</b></div>`).join("");
+    $("stats").innerHTML = [
+      ["Μέλη", s.totalClients, "pClients", "accent"],
+      ["Ενεργά", s.active, "pActive"],
+      ["Μένουν 2", s.exact2, "pLow"],
+      ["Πάνω από 2", s.gt2, "pActive"],
+      ["Μένουν 0", s.zero, "pLow"],
+      ["Ληγμένες", s.expired, "pExpired"]
+    ].map(([k,v,tab,c]) => `<div class="stat clickable ${c || ""}" data-tab="${tab}"><small>${k}</small><b>${v ?? 0}</b></div>`).join("");
     await loadClients();
     await loadPrograms();
   } catch(e) {
@@ -310,7 +438,7 @@ function renderLowClients(allRows) {
     return `<div class="client" data-low-client-id="${Number(c.id)}">
       <div style="font-weight:900">${esc(member?.name || "Χωρίς όνομα")}</div>
       <div class="muted" style="font-size:12px;margin-top:5px">${esc(member?.phone || "Χωρίς τηλέφωνο")}${endDate}</div>
-      <div style="margin-top:8px"><span class="tag">${status}</span></div>
+      <div style="margin-top:8px"><span class="tag ${remaining <= 0 ? "err" : "warn"}">${status}</span></div>
     </div>`;
   }).join("") || `<div class="notice">Δεν υπάρχουν πελάτες με 2 ή λιγότερες προπονήσεις.</div>`;
 }
@@ -338,7 +466,7 @@ function renderSubscriptionLists(allRows) {
     return `<div class="client" data-subscription-client-id="${Number(c.id)}">
       <div style="font-weight:900">${esc(member?.name || "Χωρίς όνομα")}</div>
       <div class="muted" style="font-size:12px;margin-top:5px">${esc(member?.phone || "Χωρίς τηλέφωνο")}</div>
-      <div style="margin-top:8px"><span class="tag">Λήξη ${esc(sub.end_date)}</span><span class="tag">Υπόλοιπο ${esc(sub.remaining ?? 0)}</span></div>
+      <div style="margin-top:8px"><span class="tag ${expired ? "err" : "blue"}">Λήξη ${esc(sub.end_date)}</span><span class="tag ${Number(sub.remaining ?? 0) <= 2 ? "warn" : ""}">Υπόλοιπο ${esc(sub.remaining ?? 0)}</span></div>
     </div>`;
   }).join("") || `<div class="notice">${emptyText}</div>`;
 
@@ -386,9 +514,7 @@ async function loadClients() {
       // Show one canonical name per phone: the Admin-designated name, or the earliest profile.
       const designated = canonicalMember(group);
       const folderTitle = String(designated?.name || "Χωρίς όνομα").trim();
-      const folderSubtitle = designated
-        ? `<div class="folder-phone">${esc(phone)} • Όνομα κρατήσεων: ${esc(designated.name)}</div>`
-        : `<div class="folder-phone">${esc(phone)}</div>`;
+      const folderSubtitle = `<div class="folder-phone">${esc(phone)}</div>`;
       const names = group.map(c => {
         const s = c.subscription;
         const rem = s?.remaining ?? 0;
@@ -403,7 +529,7 @@ async function loadClients() {
       return `<div class="customer-folder" id="${esc(folderId)}">
         <div class="customer-folder-head" data-folder-head="1">
           <div class="folder-left">
-            <span class="folder-icon">📁</span>
+            <span class="avatar">${esc(initials(folderTitle))}</span>
             <div>
               <div class="folder-title">${esc(folderTitle || "Χωρίς όνομα")}</div>
               ${folderSubtitle}
@@ -413,7 +539,12 @@ async function loadClients() {
         </div>
         <div class="customer-folder-body">${names}</div>
       </div>`;
-    }).join("") || `<div class="notice">Δεν βρέθηκαν πελάτες.</div>`;
+    }).join("") || `<div class="empty">Δεν βρέθηκαν πελάτες.</div>`;
+    if (q && sortedGroups.length === 1) {
+      const only = $("clients").querySelector(".customer-folder");
+      if (only) only.classList.add("open");
+    }
+    updateCounts();
   } catch(e) {
     showError(e.message);
   }
@@ -423,8 +554,8 @@ async function loadPrograms() {
   try {
     const ps = await api("/api/premium/admin/programs");
     $("programs").innerHTML = ps.map(p =>
-      `<div class="row"><span>${esc(p.name)}</span><span>${p.days_per_week} ημέρες</span></div>`
-    ).join("") || `<div class="notice">Δεν υπάρχουν προγράμματα.</div>`;
+      `<div class="row"><span><b>${esc(p.name)}</b>${p.description ? `<br><small class="muted">${esc(p.description)}</small>` : ""}</span><span class="tag blue">${p.days_per_week} ημέρες</span></div>`
+    ).join("") || `<div class="empty">Δεν υπάρχουν προγράμματα.</div>`;
   } catch(e) {
     showError(e.message);
   }
@@ -438,13 +569,70 @@ async function openClient(id) {
     $("detail").innerHTML = `
       <h2>${esc(d.client.name)}</h2>
       <p class="muted">${esc(d.client.phone)} ${esc(d.client.email || "")}</p>
+      <div class="cols keep2" style="margin-bottom:14px">
+        <a class="btn" href="tel:${esc(String(d.client.phone || "").replace(/\D/g, ""))}">Κλήση</a>
+        <a class="btn" target="_blank" rel="noopener" href="https://wa.me/${(() => { const x = String(d.client.phone || "").replace(/\D/g, ""); return x.length === 10 ? "30" + x : x; })()}">WhatsApp</a>
+      </div>
 
       <div class="card">
-        <h3>ΣΤΟΙΧΕΙΑ ΠΕΛΑΤΗ</h3>
-        <label class="muted">Ονοματεπώνυμο</label>
-        <input id="clientNameEdit" type="text" value="${esc(d.client.name)}" autocomplete="name">
-        <button type="button" class="primary" id="renameBtn" style="margin-top:10px">ΑΠΟΘΗΚΕΥΣΗ ΟΝΟΜΑΤΟΣ</button>
-        <button type="button" id="deleteClientBtn" style="margin-top:10px;border-color:#633;color:#ffb3b3">ΔΙΑΓΡΑΦΗ ΜΕΛΟΥΣ</button>
+        <h3>Συνδρομή</h3>
+        ${d.subscription ? `
+          <div class="sub-grid">
+            <div class="sub-box ${Number(d.subscription.remaining) <= 2 ? "low" : "hl"}"><small>Υπόλοιπο</small><b>${d.subscription.remaining}</b></div>
+            <div class="sub-box"><small>Χρήση</small><b>${d.subscription.used} / ${d.subscription.package_sessions}</b></div>
+            <div class="sub-box"><small>Λήξη</small><b>${esc(String(d.subscription.end_date || "").split("-").reverse().join("/"))}</b></div>
+          </div>
+          <div class="row"><span>Πακέτο</span><b>${d.subscription.package_sessions}</b></div>
+          <div class="row"><span>Υπηρεσία πακέτου</span><b>${esc(d.subscription.service_type || "Δεν έχει οριστεί")}</b></div>
+          <div class="row"><span>Έναρξη</span><b>${d.subscription.start_date}</b></div>
+          <div class="row"><span>Λήξη</span><b>${d.subscription.end_date}</b></div>
+          <div class="row"><span>Χρήση από booking</span><b>${d.subscription.used}</b></div>
+          <div class="row"><span>Υπόλοιπο</span><b>${d.subscription.remaining}</b></div>
+        ` : "Δεν υπάρχει ενεργή συνδρομή."}
+      </div>
+
+      <div class="card">
+        <h3>ΠΡΟΣΘΗΚΗ ΕΠΙΣΚΕΨΗΣ ΧΩΡΙΣ BOOKING</h3>
+        <p class="muted">Για όταν ο πελάτης ήρθε χωρίς ραντεβού. Η ημερομηνία είναι υποχρεωτική και η παρουσία μετράει ως χρησιμοποιημένη συνεδρία.</p>
+        <div class="cols">
+          <label class="field"><span>Ημερομηνία</span><input id="attendanceDate" type="date" required></label>
+          <label class="field"><span>Ώρα (προαιρετικά)</span><input id="attendanceTime" type="time"></label>
+          <label class="field"><span>Υπηρεσία</span><select id="attendanceService">
+            <option value="Personal">Personal</option>
+            <option value="Mini Group">Mini Group</option>
+          </select></label>
+          <label class="field"><span>Σημείωση</span><input id="attendanceNotes" placeholder="Προαιρετικά"></label>
+        </div>
+        <button type="button" class="primary" id="addAttendanceBtn" style="margin-top:10px">ΠΡΟΣΘΗΚΗ ΕΠΙΣΚΕΨΗΣ</button>
+        <div id="attendanceMessage" class="hidden"></div>
+        <div id="manualAttendanceList" style="margin-top:10px"></div>
+      </div>
+
+      <div class="card">
+        <h3>Ανανέωση πακέτου</h3>
+        <p class="muted">Η λήξη συμπληρώνεται αυτόματα 1 μήνα μετά την έναρξη. Μπορείς να την αλλάξεις.</p>
+        <div class="cols">
+          <label class="field"><span>Υπηρεσία</span><select id="serviceType"><option value="">Επίλεξε υπηρεσία</option><option value="Mini Group">Mini Group</option><option value="Personal Training">Personal Training</option></select></label>
+          <label class="field"><span>Συνεδρίες</span><select id="ss"><option value="8">8 συνεδρίες</option><option value="12">12 συνεδρίες</option><option value="16">16 συνεδρίες</option><option value="24">24 συνεδρίες</option></select></label>
+          <label class="field"><span>Έναρξη</span><input id="sd" type="date"></label>
+          <label class="field"><span>Λήξη</span><input id="ed" type="date"></label>
+        </div>
+        <div class="quick" id="durQuick">
+          <span class="label" style="align-self:center;margin-right:4px">Διάρκεια:</span>
+          <button type="button" data-m="1">1 μήνας</button>
+          <button type="button" data-m="2">2 μήνες</button>
+          <button type="button" data-m="3">3 μήνες</button>
+        </div>
+        <button type="button" class="primary block" id="renewBtn" style="margin-top:12px">Ανανέωση</button>
+      </div>
+
+      <div class="card">
+        <h3>Διόρθωση χρήσης</h3>
+        <p class="muted">Γράψε πόσες συνεδρίες έχει χρησιμοποιήσει συνολικά στο τρέχον πακέτο.</p>
+        <div class="cols">
+          <input id="used" type="number" inputmode="numeric" min="0" placeholder="Χρησιμοποιημένες συνεδρίες">
+          <button type="button" id="correctBtn">Διόρθωση χρήσης</button>
+        </div>
       </div>
 
       <div class="card service-type-card">
@@ -462,48 +650,6 @@ async function openClient(id) {
       </div>
 
       <div class="card">
-        <h3>ΠΡΟΣΘΗΚΗ ΕΠΙΣΚΕΨΗΣ ΧΩΡΙΣ BOOKING</h3>
-        <p class="muted">Για όταν ο πελάτης ήρθε χωρίς ραντεβού. Η ημερομηνία είναι υποχρεωτική και η παρουσία μετράει ως χρησιμοποιημένη συνεδρία.</p>
-        <div class="cols">
-          <input id="attendanceDate" type="date" required>
-          <input id="attendanceTime" type="time">
-          <select id="attendanceService">
-            <option value="Personal">Personal</option>
-            <option value="Mini Group">Mini Group</option>
-          </select>
-          <input id="attendanceNotes" placeholder="Σημείωση (προαιρετικά)">
-        </div>
-        <button type="button" class="primary" id="addAttendanceBtn" style="margin-top:10px">ΠΡΟΣΘΗΚΗ ΕΠΙΣΚΕΨΗΣ</button>
-        <div id="attendanceMessage" class="hidden"></div>
-        <div id="manualAttendanceList" style="margin-top:10px"></div>
-      </div>
-
-      <div class="card">
-        <h3>Συνδρομή</h3>
-        ${d.subscription ? `
-          <div class="row"><span>Πακέτο</span><b>${d.subscription.package_sessions}</b></div>
-          <div class="row"><span>Υπηρεσία πακέτου</span><b>${esc(d.subscription.service_type || "Δεν έχει οριστεί")}</b></div>
-          <div class="row"><span>Έναρξη</span><b>${d.subscription.start_date}</b></div>
-          <div class="row"><span>Λήξη</span><b>${d.subscription.end_date}</b></div>
-          <div class="row"><span>Χρήση από booking</span><b>${d.subscription.used}</b></div>
-          <div class="row"><span>Υπόλοιπο</span><b>${d.subscription.remaining}</b></div>
-        ` : "Δεν υπάρχει ενεργή συνδρομή."}
-      </div>
-
-      <div class="card">
-        <h3>Ανανέωση</h3>
-        <div class="cols">
-          <select id="serviceType"><option value="">Τύπος υπηρεσίας πακέτου</option><option value="Mini Group">Mini Group</option><option value="Personal Training">Personal Training</option></select>
-          <select id="ss"><option value="8">8 συνεδρίες</option><option value="12">12 συνεδρίες</option><option value="16">16 συνεδρίες</option><option value="24">24 συνεδρίες</option></select>
-          <input id="sd" type="date">
-          <input id="ed" type="date">
-          <button type="button" class="primary" id="renewBtn">ΑΝΑΝΕΩΣΗ</button>
-          <input id="used" type="number" min="0" placeholder="Χρησιμοποιημένες συνεδρίες">
-          <button type="button" id="correctBtn">ΔΙΟΡΘΩΣΗ ΧΡΗΣΗΣ</button>
-        </div>
-      </div>
-
-      <div class="card">
         <h3>ΕΠΙΣΚΕΨΕΙΣ — ΔΙΑΣΤΑΥΡΩΣΗ</h3>
         <p class="muted">Αν μια προπόνηση έγινε αλλά δεν έχει περαστεί ως επίσκεψη, πάτησε <b>ΠΡΟΣΘΗΚΗ ΕΠΙΣΚΕΨΗΣ</b>. Η επίσκεψη θα μετρήσει κανονικά στη χρήση του πακέτου.</p>
         <div id="bookingHistoryList">
@@ -518,11 +664,11 @@ async function openClient(id) {
                 <br><small>${esc(x.reason || "")}</small>
                 ${x.source === "BOOKING" && x.counted ? `
                   <br>
-                  <button type="button" class="removeBookingCharge" data-booking-id="${Number(x.booking_id)}" style="width:auto;margin-top:7px">❌ ΑΦΑΙΡΕΣΗ ΧΡΕΩΣΗΣ</button>
+                  <button type="button" class="removeBookingCharge" data-booking-id="${Number(x.booking_id)}" style="width:auto;margin-top:7px">ΑΦΑΙΡΕΣΗ ΧΡΕΩΣΗΣ</button>
                 ` : ""}
                 ${x.source === "BOOKING" && x.charge_removed ? `
                   <br>
-                  <button type="button" class="restoreBookingCharge" data-booking-id="${Number(x.booking_id)}" style="width:auto;margin-top:7px">↩ ΕΠΑΝΑΦΟΡΑ ΧΡΕΩΣΗΣ</button>
+                  <button type="button" class="restoreBookingCharge" data-booking-id="${Number(x.booking_id)}" style="width:auto;margin-top:7px">ΕΠΑΝΑΦΟΡΑ ΧΡΕΩΣΗΣ</button>
                 ` : ""}
                 ${!x.counted && x.source === "BOOKING" && !x.charge_removed ? `
                   <br>
@@ -543,12 +689,39 @@ async function openClient(id) {
 
       <div class="card">
         <h3>Κωδικός πελάτη</h3>
-        <input id="newpass" type="password" placeholder="Νέος κωδικός">
+        <p class="muted">Ο κωδικός με τον οποίο μπαίνει το μέλος στην εφαρμογή. Τουλάχιστον 6 χαρακτήρες.</p>
+        <input id="newpass" type="text" autocomplete="off" placeholder="Νέος κωδικός">
         <button type="button" id="passBtn" style="margin-top:10px">ΑΛΛΑΓΗ ΚΩΔΙΚΟΥ</button>
-      </div>`;
+      </div>
+      <div class="card">
+        <h3>ΣΤΟΙΧΕΙΑ ΠΕΛΑΤΗ</h3>
+        <label class="muted">Ονοματεπώνυμο</label>
+        <input id="clientNameEdit" type="text" value="${esc(d.client.name)}" autocomplete="name">
+        <button type="button" class="primary" id="renameBtn" style="margin-top:10px">ΑΠΟΘΗΚΕΥΣΗ ΟΝΟΜΑΤΟΣ</button>
+        <button type="button" class="danger" id="deleteClientBtn" style="margin-top:10px">ΔΙΑΓΡΑΦΗ ΜΕΛΟΥΣ</button>
+      </div>
+`;
 
     await fillProgramSelect();
     $("attendanceDate").value = localToday();
+    {
+      const cur = d.subscription || d.subscription_history?.[0] || null;
+      if (cur?.service_type) $("serviceType").value = cur.service_type;
+      if (cur?.package_sessions && [...$("ss").options].some(o => o.value === String(cur.package_sessions))) $("ss").value = String(cur.package_sessions);
+      $("sd").value = localToday();
+      $("ed").value = addMonths($("sd").value, 1);
+      let months = 1, manualEnd = false;
+      $("sd").addEventListener("change", () => { if (!manualEnd) $("ed").value = addMonths($("sd").value, months); });
+      $("ed").addEventListener("change", () => { manualEnd = true; });
+      $("durQuick").addEventListener("click", e => {
+        const b = e.target.closest("[data-m]"); if (!b) return;
+        months = Number(b.dataset.m); manualEnd = false;
+        $("ed").value = addMonths($("sd").value || localToday(), months);
+        $("durQuick").querySelectorAll("[data-m]").forEach(x => x.classList.toggle("primary", x === b));
+      });
+      const first = $("durQuick").querySelector('[data-m="1"]'); if (first) first.classList.add("primary");
+      if (d.subscription) $("used").value = d.subscription.used ?? "";
+    }
     $("renameBtn").onclick = () => renameClient(id);
     $("deleteClientBtn").onclick = () => deleteClient(id);
     if ($("saveServiceTypeBtn")) $("saveServiceTypeBtn").onclick = () => saveServiceType(id);
@@ -563,7 +736,7 @@ async function openClient(id) {
       btn.addEventListener("click", async () => {
         const bookingId = Number(btn.dataset.bookingId);
         if (!bookingId) return;
-        if (!confirm("Να αφαιρεθεί η χρέωση αυτής της προπόνησης; Το ραντεβού και το ιστορικό θα παραμείνουν.")) return;
+        if (!(await ask("Να αφαιρεθεί η χρέωση αυτής της προπόνησης; Το ραντεβού και το ιστορικό θα παραμείνουν."))) return;
         try {
           btn.disabled = true;
           btn.textContent = "ΑΦΑΙΡΕΣΗ...";
@@ -577,7 +750,7 @@ async function openClient(id) {
         } catch(e) {
           showDetailError(e.message);
           btn.disabled = false;
-          btn.textContent = "❌ ΑΦΑΙΡΕΣΗ ΧΡΕΩΣΗΣ";
+          btn.textContent = "ΑΦΑΙΡΕΣΗ ΧΡΕΩΣΗΣ";
         }
       });
     });
@@ -586,7 +759,7 @@ async function openClient(id) {
       btn.addEventListener("click", async () => {
         const bookingId = Number(btn.dataset.bookingId);
         if (!bookingId) return;
-        if (!confirm("Να επανέλθει η χρέωση αυτής της προπόνησης;")) return;
+        if (!(await ask("Να επανέλθει η χρέωση αυτής της προπόνησης;"))) return;
         try {
           btn.disabled = true;
           btn.textContent = "ΕΠΑΝΑΦΟΡΑ...";
@@ -597,7 +770,7 @@ async function openClient(id) {
         } catch(e) {
           showDetailError(e.message);
           btn.disabled = false;
-          btn.textContent = "↩ ΕΠΑΝΑΦΟΡΑ ΧΡΕΩΣΗΣ";
+          btn.textContent = "ΕΠΑΝΑΦΟΡΑ ΧΡΕΩΣΗΣ";
         }
       });
     });
@@ -656,7 +829,7 @@ async function renameClient(id) {
 }
 
 async function deleteClient(id) {
-  if (!confirm("Να διαγραφεί οριστικά αυτό το μέλος και τα στοιχεία του; Η ενέργεια δεν αναιρείται.")) return;
+  if (!(await ask("Να διαγραφεί οριστικά αυτό το μέλος και τα στοιχεία του; Η ενέργεια δεν αναιρείται."))) return;
   try {
     const result = await api("/api/premium/admin/clients/" + id + "/delete", {method:"POST"});
     closeModal();
@@ -684,8 +857,8 @@ async function loadManualAttendance(id) {
         ${r.reason ? `<br><small class="muted">${esc(r.reason)}</small>` : ""}
       </span>
       <span style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">
-        ${r.counted ? `<button type="button" data-attendance-id="${r.id}" class="removeManualCharge" style="width:auto">❌ ΑΦΑΙΡΕΣΗ ΧΡΕΩΣΗΣ</button>` : ""}
-        ${r.charge_removed ? `<button type="button" data-attendance-id="${r.id}" class="restoreManualCharge" style="width:auto">↩ ΕΠΑΝΑΦΟΡΑ ΧΡΕΩΣΗΣ</button>` : ""}
+        ${r.counted ? `<button type="button" data-attendance-id="${r.id}" class="removeManualCharge" style="width:auto">ΑΦΑΙΡΕΣΗ ΧΡΕΩΣΗΣ</button>` : ""}
+        ${r.charge_removed ? `<button type="button" data-attendance-id="${r.id}" class="restoreManualCharge" style="width:auto">ΕΠΑΝΑΦΟΡΑ ΧΡΕΩΣΗΣ</button>` : ""}
         <button type="button" data-attendance-id="${r.id}" class="deleteAttendance" style="width:auto;min-width:90px">ΔΙΑΓΡΑΦΗ</button>
       </span>
     </div>
@@ -697,7 +870,7 @@ async function correctManualCharge(id, attendanceId, action) {
   const message = remove
     ? "Να αφαιρεθεί η χρέωση; Η επίσκεψη και το ιστορικό θα παραμείνουν."
     : "Να επανέλθει η χρέωση αυτής της χειροκίνητης επίσκεψης;";
-  if (!confirm(message)) return;
+  if (!(await ask(message))) return;
   try {
     const url = "/api/premium/admin/clients/" + id + "/manual-attendance/" + attendanceId + "/charge/" + (remove ? "remove" : "restore");
     const result = await api(url, {method:"POST", body: remove ? JSON.stringify({reason:"Διόρθωση χρέωσης από Admin."}) : undefined});
@@ -732,7 +905,7 @@ async function addManualAttendance(id) {
 }
 
 async function deleteManualAttendance(id, attendanceId) {
-  if (!confirm("Να διαγραφεί αυτή η παρουσία;")) return;
+  if (!(await ask("Να διαγραφεί αυτή η παρουσία;"))) return;
   try {
     const result = await api("/api/premium/admin/manual-attendance/" + attendanceId + "/delete", {method:"POST"});
     showDetailOk(result.message || "Η παρουσία διαγράφηκε.");
@@ -850,10 +1023,34 @@ function closeModal() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  $("loginBtn").addEventListener("click", login);
-  $("pw").addEventListener("keydown", e => { if(e.key === "Enter") login(); });
+  $("loginForm").addEventListener("submit", login);
+  $("pwToggle").addEventListener("click", () => { const p = $("pw"); p.type = p.type === "password" ? "text" : "password"; $("pwToggle").textContent = p.type === "password" ? "Εμφάνιση" : "Απόκρυψη"; });
+  $("logoutBtn").addEventListener("click", logout);
+  document.querySelectorAll(".tabs .tab").forEach(b => b.addEventListener("click", () => showTab(b.dataset.tab)));
+  $("stats").addEventListener("click", e => { const st = e.target.closest("[data-tab]"); if (st) showTab(st.dataset.tab); });
+  $("newClientBtn").addEventListener("click", () => { $("newClientDialog").classList.add("show"); setTimeout(() => $("ncName").focus(), 50); });
+  $("ncCancel").addEventListener("click", () => $("newClientDialog").classList.remove("show"));
+  $("newClientForm").addEventListener("submit", createClient);
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape") return;
+    if ($("askDialog").classList.contains("show")) $("askNo").click();
+    else if ($("newClientDialog").classList.contains("show")) $("newClientDialog").classList.remove("show");
+    else closeModal();
+  });
+  // Αυτόματη ανανέωση κάθε 60" όταν δεν δουλεύεις μέσα σε καρτέλα.
+  setInterval(() => {
+    if (document.hidden || $("app").classList.contains("hidden")) return;
+    if (modalOpen() || document.querySelector(".dialog.show")) return;
+    if (document.activeElement === $("search")) return;
+    const open = [...document.querySelectorAll(".customer-folder.open")].map(x => x.id);
+    refresh().then(() => open.forEach(id => { const el = document.getElementById(id); if (el) el.classList.add("open"); }));
+  }, 60000);
+  // Αν υπάρχει ήδη σύνδεση (session), μπαίνει κατευθείαν.
+  fetch("/api/premium/admin/dashboard", {credentials:"same-origin"}).then(r => {
+    if (r.ok) { enterApp(); refresh(); } else { $("pw").focus(); }
+  }).catch(() => {});
   $("bookingAdminBtn").addEventListener("click", () => location.href="/admin.html");
-  $("refreshClientsBtn").addEventListener("click", loadClients);
+  $("refreshClientsBtn").addEventListener("click", async () => { await refresh(); toast("Ενημερώθηκε."); });
   $("programsBtn").addEventListener("click", loadPrograms);
   $("clientsBtn").addEventListener("click", loadClients);
   $("lowClientsBtn").addEventListener("click", loadClients);
@@ -875,6 +1072,7 @@ document.addEventListener("DOMContentLoaded", () => {
   $("closeModalBtn").addEventListener("click", closeModal);
 
   $("search").addEventListener("input", () => {
+    if ($("search").value.trim()) showTab("pClients");
     clearTimeout(refreshTimer);
     refreshTimer = setTimeout(loadClients, 250);
   });
