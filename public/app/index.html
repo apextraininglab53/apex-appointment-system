@@ -187,6 +187,7 @@ details.rules[open] summary:after{transform:rotate(45deg)}
 @media(max-width:380px){.grid2{grid-template-columns:1fr}.slot-list{grid-template-columns:repeat(2,1fr)}.appointment{grid-template-columns:auto 1fr}.appointment .cancel-btn{grid-column:1/-1}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 </style>
+<script src="/apex-packages.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -278,7 +279,8 @@ details.rules[open] summary:after{transform:rotate(45deg)}
   </details>
 
   <section class="sec">
-    <h2>Ιστορικό <small id="historyCount"></small></h2>
+    <h2>Τα πακέτα μου <small id="historyCount"></small></h2>
+    <p style="margin:0 0 12px;color:var(--soft);font-size:14px;line-height:1.5">Όλα τα ραντεβού κάθε πακέτου: πότε κλείστηκαν, ποια ακυρώθηκαν και ποια χρεώθηκαν.</p>
     <div id="history"></div>
   </section>
 
@@ -471,6 +473,10 @@ function renderProfile(client){
 let historyLimit=10;
 function renderHistory(rows){
   const box=$("history");
+  if(window.apexRenderPackages&&lastData&&Array.isArray(lastData.packages)){
+    $("historyCount").textContent=lastData.packages.length?`${lastData.packages.length}`:"";
+    box.innerHTML=apexRenderPackages(lastData.packages);return;
+  }
   $("historyCount").textContent=rows.length?`${rows.length}`:"";
   if(!rows.length){box.innerHTML=`<p class="muted">Δεν υπάρχει ιστορικό ακόμα.</p>`;return;}
   const list=rows.slice(0,Math.min(historyLimit,50)).map(r=>{

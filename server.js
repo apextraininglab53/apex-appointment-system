@@ -1397,6 +1397,7 @@ app.post(
               slot.time,
               slot.service
             );
+            premiumSetHistoryActor(isAdminBooking ? 'admin' : 'site');
 
 
           return {
@@ -1832,6 +1833,7 @@ app.delete(
             booking.time,
             booking.service
           );
+          premiumSetHistoryActor('admin');
 
 
         db
@@ -2344,6 +2346,11 @@ db.exec(`
 
 // Safe schema migrations for existing /data/apex.db.
 // These additions do NOT delete or overwrite existing bookings/customers.
+
+// Ποιος έκανε την κράτηση/ακύρωση (site, app, admin, client) για πλήρες ιστορικό
+function premiumSetHistoryActor(actor) {
+  try { db.prepare("UPDATE booking_history SET actor=? WHERE id=(SELECT MAX(id) FROM booking_history)").run(String(actor || "")); } catch (e) {}
+}
 function premiumEnsureColumn(table, column, definition) {
   const columns = db.prepare(`PRAGMA table_info(${table})`).all();
   if (!columns.some(c => c.name === column)) {
@@ -2352,6 +2359,7 @@ function premiumEnsureColumn(table, column, definition) {
 }
 
 premiumEnsureColumn("premium_clients", "booking_name", "TEXT");
+premiumEnsureColumn("booking_history", "actor", "TEXT");
 premiumEnsureColumn("premium_clients", "deleted", "INTEGER NOT NULL DEFAULT 0");
 premiumEnsureColumn("premium_clients", "manual_name", "INTEGER NOT NULL DEFAULT 0");
 
@@ -2483,18 +2491,38 @@ function premiumLooseName(value) {
     .replace(/[^\p{L}\p{N}\s]/gu, " ")
     .split(/\s+/).filter(Boolean).sort().join(" ");
 }
+function premiumIsRealMember(p) {
+  if (!p) return false;
+  if (p.password_hash) return true;
+  try { return !!db.prepare("SELECT 1 FROM premium_subscriptions WHERE client_id=? LIMIT 1").get(p.id); } catch (e) { return false; }
+}
+// Προφίλ ενός τηλεφώνου. Οι αυτόματοι φάκελοι (χωρίς κωδικό και χωρίς πακέτο)
+// δεν μετράνε όταν υπάρχει πραγματικό μέλος με το ίδιο τηλέφωνο.
+let premiumProfilesCache = { at: 0, map: new Map() };
 function premiumProfilesForPhone(phone) {
   const wanted = normalizePhone(phone);
   if (!wanted) return [];
-  return db.prepare("SELECT * FROM premium_clients WHERE deleted=0").all()
+  const nowMs = Date.now();
+  if (nowMs - premiumProfilesCache.at > 1500) premiumProfilesCache = { at: nowMs, map: new Map() };
+  if (premiumProfilesCache.map.has(wanted)) return premiumProfilesCache.map.get(wanted);
+  const result = premiumProfilesForPhoneRaw(wanted);
+  premiumProfilesCache.map.set(wanted, result);
+  return result;
+}
+function premiumProfilesForPhoneRaw(wanted) {
+  const all = db.prepare("SELECT * FROM premium_clients WHERE deleted=0").all()
     .filter(row => normalizePhone(row.phone) === wanted);
+  const real = all.filter(premiumIsRealMember);
+  return real.length ? real : all;
 }
 function premiumBookingBelongsTo(client, booking, clientNames) {
   if (!client || !booking) return false;
   if (normalizePhone(booking.phone) !== normalizePhone(client.phone)) return false;
   const names = clientNames || premiumClientNameKeys(client);
-  if (names.has(normalizeName(booking.name))) return true;
   const profiles = premiumProfilesForPhone(client.phone);
+  const iAmListed = profiles.some(p => p.id === client.id);
+  if (!iAmListed) return names.has(normalizeName(booking.name)); // αυτόματος φάκελος
+  if (names.has(normalizeName(booking.name))) return true;
   if (profiles.length <= 1) return true;
   const loose = premiumLooseName(booking.name);
   const mine = [...names].map(premiumLooseName);
@@ -2589,12 +2617,19 @@ function premiumNowMs() {
   3) Cancellation 24+ hours before does not count.
   4) The original BOOKED history row is not counted separately from CANCELLED.
 */
-function premiumBookingUsage(client, subscription) {
+
+function premiumBookedBy(bookingId) {
+  try { return db.prepare("SELECT actor FROM booking_history WHERE booking_id=? AND action='BOOKED' ORDER BY id DESC LIMIT 1").get(bookingId)?.actor || null; } catch (e) { return null; }
+}
+function premiumBookedAt(bookingId) {
+  try { return db.prepare("SELECT created_at FROM booking_history WHERE booking_id=? AND action='BOOKED' ORDER BY id DESC LIMIT 1").get(bookingId)?.created_at || null; } catch (e) { return null; }
+}
+function premiumBookingUsage(client, subscription, endOverride) {
   if (!client || !subscription) return [];
 
   const now = premiumNowMs();
   const start = subscription.start_date;
-  const end = subscription.end_date;
+  const end = endOverride || subscription.end_date;
   const clientNames = premiumClientNameKeys(client);
 
   // Stable name aliases keep past booking rows connected after a rename.
@@ -2623,6 +2658,7 @@ function premiumBookingUsage(client, subscription) {
       date,
       time,
       service,
+      actor,
       created_at AS cancelled_at
     FROM booking_history
     WHERE action = 'CANCELLED'
@@ -2652,6 +2688,7 @@ function premiumBookingUsage(client, subscription) {
         date: b.date,
         time: b.time,
         service: b.service,
+        booked_at: b.created_at, booked_by: premiumBookedBy(b.booking_id),
         status: excluded ? "COMPLETED_BOOKING_CORRECTED" : "COMPLETED_BOOKING",
         counted: !excluded,
         charge_removed: excluded,
@@ -2666,6 +2703,7 @@ function premiumBookingUsage(client, subscription) {
         date: b.date,
         time: b.time,
         service: b.service,
+        booked_at: b.created_at, booked_by: premiumBookedBy(b.booking_id),
         status: "UPCOMING",
         counted: false,
         reason: "Προσεχές ραντεβού."
@@ -2684,6 +2722,8 @@ function premiumBookingUsage(client, subscription) {
       date: c.date,
       time: c.time,
       service: c.service,
+      cancelled_at: c.cancelled_at, cancelled_by: c.actor || null,
+      booked_at: premiumBookedAt(c.booking_id), booked_by: premiumBookedBy(c.booking_id),
       status: "CANCELLED",
       counted: false,
       cancellation_hours_before: Number.isFinite(hoursBefore) ? Number(hoursBefore.toFixed(2)) : null,
@@ -2812,18 +2852,18 @@ function premiumSubscription(clientId) {
   `).get(clientId);
 }
 
-function premiumUsage(clientId) {
+function premiumUsage(clientId, subArg, endOverride) {
   const client = db.prepare("SELECT * FROM premium_clients WHERE id=?").get(clientId);
-  const sub = premiumSubscription(clientId);
+  const sub = subArg || premiumSubscription(clientId);
   if (!client || !sub) return { used: 0, remaining: 0, rows: [], overridden: false };
 
-  const bookingRows = premiumBookingUsage(client, sub);
+  const bookingRows = premiumBookingUsage(client, sub, endOverride);
   const manualRowsRaw = db.prepare(`
     SELECT id, attendance_date AS date, attendance_time AS time, service, notes, created_at
     FROM premium_manual_attendance
     WHERE client_id=? AND attendance_date BETWEEN ? AND ?
     ORDER BY attendance_date DESC, COALESCE(attendance_time,'') DESC, id DESC
-  `).all(clientId, sub.start_date, sub.end_date);
+  `).all(clientId, sub.start_date, endOverride || sub.end_date);
   const excludedManualIds = new Set(db.prepare(`
     SELECT attendance_id FROM premium_manual_charge_exclusions
     WHERE client_id=? AND active=1
@@ -2873,6 +2913,47 @@ function premiumUsage(clientId) {
     rows,
     overridden
   };
+}
+
+
+/* Όλα τα πακέτα του μέλους με τα ραντεβού της κάθε περιόδου.
+   Αν δύο πακέτα επικαλύπτονται, κάθε ραντεβού ανήκει μόνο σε ένα:
+   το παλιό πακέτο κλείνει την ημέρα πριν ξεκινήσει το επόμενο. */
+function premiumPackagesHistory(clientId) {
+  const subs = db.prepare("SELECT * FROM premium_subscriptions WHERE client_id=? ORDER BY start_date ASC, id ASC").all(clientId);
+  const current = premiumSubscription(clientId);
+  const out = [];
+  subs.forEach((sub, i) => {
+    const next = subs[i + 1];
+    let end = sub.end_date;
+    if (next && next.start_date <= end) {
+      const d = new Date(Date.parse(next.start_date + "T00:00:00Z") - 864e5).toISOString().slice(0, 10);
+      end = d < sub.start_date ? sub.start_date : d;
+    }
+    if (current && sub.id === current.id) end = sub.end_date;
+    const u = premiumUsage(clientId, sub, end);
+    out.push({
+      id: sub.id,
+      package_sessions: sub.package_sessions,
+      service_type: sub.service_type,
+      start_date: sub.start_date,
+      end_date: sub.end_date,
+      period_end: end,
+      current: !!(current && sub.id === current.id),
+      created_at: sub.created_at,
+      used: u.used,
+      remaining: u.remaining,
+      overridden: u.overridden,
+      counts: {
+        charged: u.rows.filter(r => r.counted).length,
+        cancelled: u.rows.filter(r => r.status === "CANCELLED").length,
+        upcoming: u.rows.filter(r => r.status === "UPCOMING").length,
+        not_charged: u.rows.filter(r => !r.counted && r.status !== "CANCELLED" && r.status !== "UPCOMING").length
+      },
+      rows: u.rows
+    });
+  });
+  return out.reverse();
 }
 
 function premiumFindClientByPhone(phone) {
@@ -3111,6 +3192,10 @@ function premiumSyncCustomers() {
         normalizeName(c.name) === normalizeName(name)
       );
       if (designatedMatch) continue;
+      {
+        const members = premiumProfilesForPhone(phone).filter(premiumIsRealMember);
+        if (members.some(m => premiumBookingBelongsTo(m, { name, phone }))) continue;
+      }
 
       insert.run(key, name, name, phone);
     }
@@ -3206,6 +3291,7 @@ app.get("/api/premium/me", premiumClientAuth, (req, res) => {
     subscription: sub ? {...sub, used:usage.used, remaining:usage.remaining, ...premiumBookingCapacity(client.id)} : null,
     upcoming_bookings: upcomingBookings,
     booking_history: usage.rows,
+    packages: premiumPackagesHistory(client.id),
     program: assigned || null,
     workouts
   });
@@ -3390,6 +3476,7 @@ app.post("/api/premium/booking/book", premiumActiveClientAuth, (req, res) => {
         slot.time,
         slot.service
       );
+      premiumSetHistoryActor('app');
 
       return {
         booking_id: result.lastInsertRowid,
@@ -3470,6 +3557,7 @@ app.post("/api/premium/booking/cancel", premiumClientAuth, (req, res) => {
         booking.time,
         booking.service
       );
+      premiumSetHistoryActor('client');
 
       db.prepare("DELETE FROM bookings WHERE id=?").run(booking.booking_id);
 
@@ -3632,6 +3720,7 @@ app.get("/api/premium/admin/clients/:id", premiumAdmin, (req, res) => {
     subscription: sub ? {...sub, used:usage.used, remaining:usage.remaining, ...premiumBookingCapacity(client.id)} : null,
     subscription_history: history,
     booking_history: usage.rows,
+    packages: premiumPackagesHistory(id),
     program: program || null,
     workouts
   });

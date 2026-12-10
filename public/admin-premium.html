@@ -62,6 +62,7 @@
   #detailMessage{top:68px}
 }
 </style>
+<script src="/apex-packages.js"></script>
 </head>
 <body>
 
@@ -584,6 +585,18 @@ async function loadPrograms() {
   }
 }
 
+
+function apexPackageText(d) {
+  const p = (d.packages || []).find(x => x.current) || (d.packages || [])[0];
+  if (!p) return "";
+  const f = x => x.split("-").reverse().join("/");
+  const lines = (p.rows || []).slice().reverse().map(r => {
+    const st = r.status === "UPCOMING" ? "προσεχές" : r.status === "CANCELLED" ? "ακυρώθηκε" : r.counted ? "χρεώθηκε" : "χωρίς χρέωση";
+    return `• ${f(r.date)} ${r.time || ""} ${r.service || ""} – ${st}`;
+  });
+  return `APEX Training Lab\nΠακέτο ${p.package_sessions} (${f(p.start_date)} – ${f(p.end_date)})\nΧρεώθηκαν ${p.used} από ${p.package_sessions}, υπόλοιπο ${p.remaining}\n\n${lines.join("\n")}`;
+}
+
 async function openClient(id) {
   try {
     const d = await api("/api/premium/admin/clients/" + id);
@@ -670,6 +683,13 @@ async function openClient(id) {
           <button type="button" class="primary" id="saveServiceTypeBtn" ${d.subscription || d.subscription_history?.length ? "" : "disabled"}>ΑΠΟΘΗΚΕΥΣΗ ΤΥΠΟΥ</button>
         </div>
         ${d.subscription || d.subscription_history?.length ? "" : '<p class="muted">Δεν υπάρχει συνδρομή για αυτό το μέλος. Κάνε πρώτα ανανέωση πακέτου για να ορίσεις τύπο.</p>'}
+      </div>
+
+      <div class="card">
+        <h3>ΡΑΝΤΕΒΟΥ ΑΝΑ ΠΑΚΕΤΟ</h3>
+        <p class="muted">Κάθε ανανέωση με όλα τα ραντεβού της περιόδου: πότε κλείστηκαν, από πού, ποια ακυρώθηκαν και πόσες ώρες πριν. Τα ίδια βλέπει και ο πελάτης στην εφαρμογή του.</p>
+        ${window.apexRenderPackages ? apexRenderPackages(d.packages || []) : ""}
+        ${(d.packages || []).length ? `<a class="btn" style="margin-top:12px" target="_blank" rel="noopener" href="https://wa.me/${(() => { const x = String(d.client.phone || "").replace(/\D/g, ""); return x.length === 10 ? "30" + x : x; })()}?text=${encodeURIComponent(apexPackageText(d))}">ΑΠΟΣΤΟΛΗ ΣΤΟΝ ΠΕΛΑΤΗ (WHATSAPP)</a>` : ""}
       </div>
 
       <div class="card">
