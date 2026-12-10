@@ -3,444 +3,508 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#050608">
-<title>APEX Training Lab — My Account</title>
+<meta name="theme-color" content="#030b16">
+<title>APEX Training Lab — Ο λογαριασμός μου</title>
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="APEX">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Sans+Extra+Condensed:wght@600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-*{box-sizing:border-box}
+*{box-sizing:border-box;margin:0;padding:0}
 :root{
-  --bg:#050608;
-  --panel:#0d0f13;
-  --panel2:#111419;
-  --line:#242932;
-  --text:#fff;
-  --muted:#8d96a3;
-  --accent:#dce3ea;
-  --accent2:#8da2b7;
+  --bg:#030b16;--bg2:#071324;--panel:#0a1a2e;--panel2:#0e2038;--edge:#16304f;
+  --text:#f3f6fa;--soft:#c9d3df;--muted:#8b9bb0;
+  --blue:#2f6fe8;--blue-hi:#4d86f5;--blue-deep:#1c4fc0;
+  --ok:#3ccf8e;--okbg:#0c2a1f;--err:#ff8a8a;--errbg:#2c1016;--warn:#ffcf6e;
+  --head:"Fira Sans Extra Condensed","Manrope",system-ui,sans-serif;
+  --body:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --ease:cubic-bezier(.2,.7,.2,1);
 }
-body{
-  margin:0;background:
-  radial-gradient(circle at 50% -10%,rgba(141,162,183,.12),transparent 35%),
-  var(--bg);color:var(--text);
-  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-}
-.wrap{max-width:920px;margin:auto;padding:20px 18px 42px}
-.brand{text-align:center;padding:10px 0 24px}
-.brand-mark{
-  width:54px;height:54px;margin:0 auto 12px;border:2px solid #fff;
-  border-radius:14px;display:flex;align-items:center;justify-content:center;
-  font-weight:950;font-size:18px;letter-spacing:1px;
-  box-shadow:0 0 28px rgba(255,255,255,.08)
-}
-.brand-name{font-weight:950;letter-spacing:4px;font-size:22px}
-.brand-sub{font-size:10px;color:var(--muted);letter-spacing:3px;margin-top:5px}
-.card{
-  background:linear-gradient(145deg,rgba(20,23,29,.98),rgba(10,12,16,.98));
-  border:1px solid var(--line);border-radius:22px;padding:20px;margin:14px 0;
-  box-shadow:0 14px 40px rgba(0,0,0,.22)
-}
-.login-card{max-width:620px;margin:0 auto}
-h1{font-size:30px;margin:0 0 8px;letter-spacing:.5px}
-h2{font-size:18px;margin:0 0 16px;letter-spacing:.5px}
-.muted{color:var(--muted);line-height:1.55}
-input,button{
-  width:100%;min-height:52px;border-radius:13px;border:1px solid #303640;
-  background:#07090c;color:#fff;padding:13px 15px;font-size:16px
-}
-button{cursor:pointer;font-weight:900;letter-spacing:.2px}
-.primary{
-  color:#050608;background:#fff;border-color:#fff;
-  box-shadow:0 8px 22px rgba(255,255,255,.08)
-}
-.secondary{background:#15191f}
-.topbar{display:flex;justify-content:space-between;gap:10px;align-items:center}
-.topbar button{width:auto;min-height:46px;padding:10px 15px}
-.welcome{font-size:25px;font-weight:900;margin-bottom:4px}
-.section-label{font-size:11px;letter-spacing:2px;color:var(--muted);font-weight:900}
-.next{
-  position:relative;overflow:hidden;
-  background:linear-gradient(135deg,#151a21,#090b0f);
-  border-color:#3a424d;padding:24px
-}
-.next:after{
-  content:"";position:absolute;width:180px;height:180px;border-radius:50%;
-  right:-70px;top:-75px;border:1px solid rgba(255,255,255,.08)
-}
-.next-date{font-size:25px;font-weight:950;line-height:1.2;margin:8px 0}
-.next-time{font-size:48px;font-weight:950;letter-spacing:-1px}
-.next-service{font-size:14px;color:#c2cad3;margin-top:5px}
-.next-badge{
-  display:inline-flex;padding:7px 11px;border-radius:999px;
-  background:#fff;color:#050608;font-size:11px;font-weight:950;letter-spacing:.7px
-}
-.next-empty{font-size:16px;font-weight:800;margin:8px 0 4px}
-.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
-.row{display:flex;justify-content:space-between;gap:20px;padding:13px 0;border-bottom:1px solid var(--line)}
-.row:last-child{border-bottom:0}
-.label{color:var(--muted);font-size:11px;font-weight:800;letter-spacing:.5px}
-.value{font-weight:900;text-align:right}
-.balance{text-align:center;padding:8px 0 20px}
-.balance-num{font-size:58px;font-weight:950;letter-spacing:-2px}
-.balance-num small{font-size:15px;letter-spacing:0;color:var(--muted);font-weight:700}
-.badge{display:inline-flex;padding:7px 10px;border-radius:999px;border:1px solid #3b424c;font-size:11px;font-weight:900}
-.active{color:#dceee2;background:#102017;border-color:#345a42}
-.inactive{color:#ffb0b0;background:#261314;border-color:#693c3c}
-.neutral{color:#d1d7df;background:#171b21}
-.appointment{padding:15px 0;border-bottom:1px solid var(--line)}
-.appointment:last-child{border-bottom:0}
-.app-date{font-weight:950;font-size:16px}
-.app-time{font-size:22px;font-weight:950;margin-top:3px}
-.app-service{color:var(--muted);font-size:13px;margin-top:3px}
-.history-item{padding:14px 0;border-bottom:1px solid var(--line)}
-.history-item:last-child{border-bottom:0}
-.history-meta{font-size:13px;color:#cdd3da;margin-top:3px}
-.error{display:none;background:#2a1113;border:1px solid #673b3e;color:#ffd7d7;padding:13px;border-radius:13px;margin-top:12px}
-.success{background:#101c15;border:1px solid #31523e;color:#d8f0df;padding:13px;border-radius:13px}
-.rules-card{background:linear-gradient(145deg,#11161d,#090c11);border-color:#27313d}
-.rules-brand{display:flex;align-items:center;gap:14px;padding-bottom:14px;margin-bottom:12px;border-bottom:1px solid var(--line)}
-.rules-brand img{width:62px;height:62px;object-fit:contain;border-radius:12px}
-.rules-title{font-size:22px;font-weight:950;letter-spacing:.5px;margin-top:4px}
-.rules-list{display:grid;gap:9px;color:#d7dde5;font-size:14px;line-height:1.45}
-.cancel-btn{margin-top:10px;width:auto;min-height:42px;padding:9px 14px;background:#281316;border:1px solid #713d43;color:#ffd9dc;font-size:12px}
-.cancel-btn:hover{background:#3a181d}
-.cancel-btn:disabled{opacity:.45;cursor:not-allowed}
-
-.booking-panel{margin-top:14px;background:linear-gradient(145deg,#10151b,#090c10);border:1px solid #27313d;border-radius:20px;padding:18px}
-.booking-panel h2{margin-bottom:8px}
-.booking-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.booking-grid select,.booking-grid input{width:100%;min-height:50px;border-radius:12px;border:1px solid #303640;background:#07090c;color:#fff;padding:12px;font-size:16px}
-.slot-list{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:12px}
-.slot-btn{min-height:48px;background:#111820;border:1px solid #34404c;color:#fff;border-radius:11px}
-.slot-btn:hover{background:#1a2631}
-.booking-message{display:none;margin-top:10px;padding:12px;border-radius:12px;font-size:14px}
-.booking-message.ok{display:block;background:#101c15;border:1px solid #31523e;color:#d8f0df}
-.booking-message.err{display:block;background:#2a1113;border:1px solid #673b3e;color:#ffd7d7}
-.booking-note{margin-top:10px;color:var(--muted);font-size:12px;line-height:1.45}
-@media(max-width:600px){.booking-grid{grid-template-columns:1fr}.slot-list{grid-template-columns:repeat(2,1fr)}}
-
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--body);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased;min-height:100vh}
+button,input,select{font:inherit;color:inherit}
+a{color:var(--blue-hi)}
+:focus-visible{outline:3px solid var(--blue-hi);outline-offset:2px;border-radius:8px}
 .hidden{display:none!important}
-@media(max-width:600px){
-  .wrap{padding:12px 12px 34px}
-  .brand-name{font-size:19px;letter-spacing:3px}
-  .card{padding:16px;border-radius:18px}
-  h1{font-size:26px}
-  .welcome{font-size:22px}
-  .topbar{align-items:flex-start}
-  .topbar button{min-width:96px}
-  .actions{grid-template-columns:1fr 1fr}
-  .row{display:grid;grid-template-columns:1fr;gap:5px}
-  .value{text-align:left;overflow-wrap:anywhere}
-  .next-date{font-size:21px}
-  .next-time{font-size:43px}
-  .balance-num{font-size:50px}
-}
-@media(max-width:360px){
-  .actions{grid-template-columns:1fr}
-  .topbar{flex-direction:column}
-  .topbar button{width:100%}
-}
+.wrap{max-width:760px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom))}
+
+/* top */
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0 18px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:#fff}
+.brand img{width:40px;height:40px}
+.brand b{font-family:var(--head);font-weight:800;font-size:22px;letter-spacing:.3em;line-height:1}
+.brand small{display:block;font-size:9.5px;letter-spacing:.26em;color:var(--blue-hi);font-weight:700;margin-top:4px}
+.icon-btn{min-height:44px;padding:0 16px;border-radius:12px;border:0;background:var(--panel);color:var(--soft);font-weight:700;font-size:14px;cursor:pointer;transition:background .2s,color .2s}
+.icon-btn:hover{background:var(--panel2);color:#fff}
+
+/* buttons/inputs */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:54px;border-radius:14px;border:0;font-weight:800;font-size:16px;cursor:pointer;letter-spacing:.02em;transition:background .2s,transform .2s var(--ease),opacity .2s}
+.btn:active:not(:disabled){transform:scale(.98)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn-blue{background:var(--blue);color:#fff}.btn-blue:hover:not(:disabled){background:var(--blue-hi)}
+.btn-dark{background:var(--panel2);color:#fff}.btn-dark:hover:not(:disabled){background:var(--edge)}
+.btn-light{background:#fff;color:var(--bg)}
+input,select{width:100%;min-height:56px;border-radius:14px;border:2px solid transparent;background:var(--bg2);color:#fff;padding:0 16px;font-size:16.5px;transition:border-color .2s}
+input:focus,select:focus{outline:0;border-color:var(--blue)}
+input::placeholder{color:#5d6f86}
+label.lb{display:block;font-size:14px;font-weight:700;color:var(--soft);margin:16px 0 8px}
+.spin{width:18px;height:18px;border-radius:50%;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;animation:spin .8s linear infinite;flex:none}
+
+/* login */
+.login{max-width:460px;margin:4vh auto 0}
+.login-hero{text-align:center;margin-bottom:26px}
+.login-hero img{width:140px;height:140px;margin:0 auto}
+.login-hero h1{font-family:var(--head);font-weight:800;font-size:44px;text-transform:uppercase;line-height:1;margin-top:8px}
+.login-hero p{color:var(--soft);margin-top:10px}
+.card{background:var(--panel);border-radius:22px;padding:22px}
+.pw{position:relative}
+.pw button{position:absolute;right:8px;top:8px;height:40px;padding:0 12px;border:0;border-radius:10px;background:var(--panel2);color:var(--soft);font-size:13px;font-weight:700;cursor:pointer}
+.error{display:none;background:var(--errbg);color:#ffd0d0;padding:14px 16px;border-radius:14px;margin-top:14px;font-weight:600;font-size:15px}
+.error.show{display:block}
+.login-foot{text-align:center;margin-top:18px;color:var(--muted);font-size:14.5px}
+
+/* account */
+.hello{margin:4px 0 16px}
+.hello h1{font-family:var(--head);font-weight:800;font-size:clamp(34px,8vw,48px);line-height:1;text-transform:uppercase}
+.hello p{color:var(--muted);margin-top:6px;font-size:15px}
+.next{background:var(--blue-deep);border-radius:24px;padding:22px;position:relative;overflow:hidden}
+.next svg.a{position:absolute;right:-30px;bottom:-40px;width:210px;opacity:.12;pointer-events:none}
+.next .lbl{font-size:14px;font-weight:700;color:rgba(255,255,255,.8)}
+.next .when{font-family:var(--head);font-weight:800;font-size:clamp(56px,16vw,84px);line-height:.9;margin-top:10px}
+.next .date{font-size:18px;font-weight:700;margin-top:8px;text-transform:capitalize}
+.next .svc{display:inline-flex;margin-top:12px;background:rgba(255,255,255,.16);padding:6px 12px;border-radius:999px;font-size:13.5px;font-weight:700}
+.next .count{margin-top:16px;font-size:15px;font-weight:700;color:#e6eeff}
+.next .empty{font-family:var(--head);font-size:34px;font-weight:800;line-height:1.05;margin-top:8px;text-transform:uppercase}
+.next .empty-sub{color:rgba(255,255,255,.85);margin-top:8px}
+.next-actions{display:grid;grid-template-columns:1fr auto;gap:10px;margin-top:20px;position:relative}
+.next-actions .btn{min-height:52px}
+.next-actions .btn-dark{background:rgba(3,11,22,.35);width:auto;padding:0 18px}
+
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.tile{background:var(--panel);border-radius:20px;padding:18px}
+.tile .k{font-size:13.5px;color:var(--muted);font-weight:700}
+.tile .v{font-family:var(--head);font-size:46px;font-weight:800;line-height:1;margin-top:6px}
+.tile .v small{font-family:var(--body);font-size:15px;color:var(--muted);font-weight:600}
+.bar{height:10px;border-radius:99px;background:var(--bg2);margin-top:14px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px;background:var(--blue);width:0;transition:width .8s var(--ease)}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;font-size:12.5px;font-weight:800;margin-top:12px}
+.badge.ok{background:var(--okbg);color:#bff3d9}
+.badge.bad{background:var(--errbg);color:#ffd0d0}
+.badge.neutral{background:var(--panel2);color:var(--soft)}
+.badge.warn{background:#2d2510;color:var(--warn)}
+
+section.sec{background:var(--panel);border-radius:22px;padding:20px;margin-top:12px}
+.sec h2{font-family:var(--head);font-weight:800;font-size:28px;text-transform:uppercase;line-height:1;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.sec h2 small{font-family:var(--body);font-size:13px;color:var(--muted);font-weight:600;text-transform:none}
+.sec .muted{color:var(--muted);margin-top:8px;font-size:15px}
+
+/* booking */
+.access{margin-top:8px;color:var(--soft);font-size:15px}
+.access.bad{background:var(--errbg);color:#ffd0d0;padding:14px;border-radius:14px;font-weight:600}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--bg2);padding:5px;border-radius:14px;margin-top:16px}
+.seg button{min-height:48px;border:0;border-radius:10px;background:transparent;color:var(--soft);font-weight:800;font-size:15px;cursor:pointer;transition:background .2s,color .2s}
+.seg button[aria-pressed="true"]{background:var(--blue);color:#fff}
+.seg button:disabled{opacity:.35;cursor:not-allowed}
+.legacy{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}
+.days{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 0 8px;margin-top:14px;scrollbar-width:none}
+.days::-webkit-scrollbar{display:none}
+.day{flex:none;scroll-snap-align:start;width:64px;min-height:78px;border:0;border-radius:14px;background:var(--bg2);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:background .2s}
+.day:hover{background:var(--panel2)}
+.day .dw{font-size:12px;font-weight:700;color:var(--muted)}
+.day .dn{font-family:var(--head);font-size:28px;font-weight:800;line-height:1}
+.day .dm{font-size:11.5px;color:var(--muted)}
+.day.sel{background:#fff;color:var(--bg)}.day.sel .dw,.day.sel .dm{color:#3b4a5e}
+.day.closed{opacity:.4}
+.day:disabled{cursor:not-allowed}
+.date-more{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:14px;margin-top:4px}
+.date-more input{width:auto;min-height:44px;padding:0 12px;color-scheme:dark}
+.slot-list{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.slot-btn{min-height:64px;border:0;border-radius:14px;background:var(--bg2);cursor:pointer;font-family:var(--head);font-size:26px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;transition:background .2s,transform .2s var(--ease)}
+.slot-btn small{font-family:var(--body);font-size:11.5px;font-weight:600;color:var(--muted);margin-top:5px}
+.slot-btn:hover{background:var(--panel2)}
+.slot-btn:active{transform:scale(.96)}
+.slot-note{grid-column:1/-1;color:var(--muted);padding:10px 0;font-size:15px}
+.skel{min-height:64px;border-radius:14px;background:var(--bg2);animation:shimmer 1.2s ease-in-out infinite}
+.booking-message{display:none;margin-top:12px;padding:14px 16px;border-radius:14px;font-size:15px;font-weight:600}
+.booking-message.ok{display:block;background:var(--okbg);color:#bff3d9}
+.booking-message.err{display:block;background:var(--errbg);color:#ffd0d0}
+.booking-note{margin-top:12px;color:var(--muted);font-size:13.5px}
+
+/* lists */
+.appointment{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;padding:14px 0}
+.appointment+.appointment{border-top:2px solid var(--bg2)}
+.cal{width:58px;height:62px;border-radius:14px;background:var(--bg2);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.cal b{font-family:var(--head);font-size:28px;line-height:1;font-weight:800}
+.cal span{font-size:11.5px;color:var(--muted);font-weight:700;text-transform:uppercase}
+.app-time{font-family:var(--head);font-size:26px;font-weight:800;line-height:1}
+.app-service{color:var(--muted);font-size:14px;margin-top:4px;text-transform:capitalize}
+.cancel-btn{min-height:42px;padding:0 14px;border:0;border-radius:12px;background:var(--errbg);color:#ffd0d0;font-weight:800;font-size:13px;cursor:pointer;white-space:nowrap;transition:background .2s}
+.cancel-btn:hover:not(:disabled){background:#43151e}
+.cancel-btn:disabled{background:var(--bg2);color:var(--muted);cursor:not-allowed}
+.history-item{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:13px 0}
+.history-item+.history-item{border-top:2px solid var(--bg2)}
+.history-item b{font-size:15px}
+.history-meta{font-size:13.5px;color:var(--muted);margin-top:2px}
+.history-item .badge{margin-top:0;white-space:nowrap}
+.more{margin-top:10px}
+.row{display:flex;justify-content:space-between;gap:16px;padding:12px 0}
+.row+.row{border-top:2px solid var(--bg2)}
+.label{color:var(--muted);font-size:14px;font-weight:600}
+.value{font-weight:700;text-align:right;overflow-wrap:anywhere}
+
+/* rules */
+details.rules{background:var(--panel);border-radius:22px;margin-top:12px}
+details.rules summary{list-style:none;cursor:pointer;padding:20px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-family:var(--head);font-weight:800;font-size:28px;text-transform:uppercase;line-height:1}
+details.rules summary::-webkit-details-marker{display:none}
+details.rules summary:after{content:"+";font-family:var(--body);font-size:26px;color:var(--blue-hi);transition:transform .3s}
+details.rules[open] summary:after{transform:rotate(45deg)}
+.rules-list{list-style:none;display:grid;gap:10px;padding:0 20px 20px;color:var(--soft);font-size:15px}
+.rules-list li{display:flex;gap:10px}
+.rules-list li:before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--blue-hi);margin-top:8px}
+
+/* modal + toast */
+.modal{position:fixed;inset:0;z-index:90;background:rgba(1,5,11,.72);display:flex;align-items:flex-end;justify-content:center;padding:16px;opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}
+.modal.show{opacity:1;visibility:visible}
+.sheet{width:100%;max-width:460px;background:var(--panel);border-radius:24px;padding:24px;padding-bottom:calc(24px + env(safe-area-inset-bottom));transform:translateY(30px);transition:transform .35s var(--ease);box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.modal.show .sheet{transform:none}
+.sheet h3{font-family:var(--head);font-weight:800;font-size:32px;text-transform:uppercase;line-height:1}
+.sheet p{color:var(--soft);margin-top:10px;font-size:16px}
+.sheet .big{font-family:var(--head);font-size:40px;font-weight:800;color:#fff;margin-top:14px;line-height:1}
+.sheet .acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px}
+@media(min-width:700px){.modal{align-items:center}}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translate(-50%,160%);z-index:95;background:#fff;color:var(--bg);padding:14px 20px;border-radius:14px;font-weight:700;font-size:15px;box-shadow:0 18px 50px rgba(0,0,0,.45);transition:transform .4s var(--ease),opacity .3s,visibility .3s;opacity:0;visibility:hidden;max-width:calc(100% - 32px);text-align:center}
+.toast.show{transform:translate(-50%,0);opacity:1;visibility:visible}
+.toast.err{background:#ffd0d0}
+.fade{animation:fade .45s var(--ease)}
+@keyframes fade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes shimmer{0%,100%{opacity:.55}50%{opacity:1}}
+@media(max-width:380px){.grid2{grid-template-columns:1fr}.slot-list{grid-template-columns:repeat(2,1fr)}.appointment{grid-template-columns:auto 1fr}.appointment .cancel-btn{grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <div class="wrap">
 
-<header class="brand">
-  <div class="brand-mark">APX</div>
-  <div class="brand-name">APEX TRAINING LAB</div>
-  <div class="brand-sub">MY ACCOUNT</div>
+<header class="top">
+  <a class="brand" href="/" aria-label="APEX Training Lab, αρχική σελίδα">
+    <img src="/assets/apex-mark.png" alt="" onerror="this.onerror=null;this.src='/assets/apex-logo.png'">
+    <span><b>APEX</b><small>TRAINING LAB</small></span>
+  </a>
+  <button id="logoutBtn" class="icon-btn hidden" type="button">Έξοδος</button>
 </header>
 
-<section id="loginCard" class="card login-card">
-  <h1>LOG IN</h1>
-  <p class="muted">Μπες στον προσωπικό σου λογαριασμό για να δεις τη συνδρομή σου και τα επόμενα ραντεβού σου.</p>
-
-  <input id="loginKey" type="text" inputmode="tel" autocomplete="username"
-         placeholder="Τηλέφωνο / Username">
-
-  <input id="loginPassword" type="password" autocomplete="current-password"
-         placeholder="Προσωπικός κωδικός" style="margin-top:10px">
-
-  <button id="loginBtn" class="primary" style="margin-top:12px">ΣΥΝΔΕΣΗ</button>
-  <div id="loginError" class="error"></div>
+<!-- LOGIN -->
+<section id="loginCard" class="login">
+  <div class="login-hero">
+    <img src="/assets/apex-mark.png" alt="APEX Training Lab" onerror="this.onerror=null;this.src='/assets/apex-logo.png'">
+    <h1>Ο λογαριασμός μου</h1>
+    <p>Δες τη συνδρομή σου, κλείσε και ακύρωσε ραντεβού.</p>
+  </div>
+  <div class="card">
+    <label class="lb" for="loginKey" style="margin-top:0">Τηλέφωνο ή username</label>
+    <input id="loginKey" type="text" inputmode="tel" autocomplete="username" placeholder="69XXXXXXXX">
+    <label class="lb" for="loginPassword">Προσωπικός κωδικός</label>
+    <div class="pw">
+      <input id="loginPassword" type="password" autocomplete="current-password" placeholder="••••••••">
+      <button type="button" id="pwToggle" aria-label="Εμφάνιση κωδικού">Προβολή</button>
+    </div>
+    <button id="loginBtn" class="btn btn-blue" type="button" style="margin-top:18px">ΣΥΝΔΕΣΗ</button>
+    <div id="loginError" class="error" role="alert"></div>
+  </div>
+  <p class="login-foot">Δεν έχεις κωδικό; Ζήτησέ τον από το APEX στο <a href="tel:6943820715">694 382 0715</a>.<br><a href="/#booking">Κράτηση χωρίς λογαριασμό</a></p>
 </section>
 
+<!-- ACCOUNT -->
 <section id="account" class="hidden">
-
-  <div class="topbar" style="margin:4px 0 12px">
-    <div>
-      <div class="section-label">APEX MEMBER</div>
-      <div id="welcome" class="welcome">Καλώς ήρθες</div>
-    </div>
-    <button id="logoutBtn" class="secondary">ΕΞΟΔΟΣ</button>
+  <div class="hello fade">
+    <h1 id="welcome">Καλώς ήρθες</h1>
+    <p id="lastSync">Τα στοιχεία ενημερώνονται αυτόματα.</p>
   </div>
 
-  <section class="card rules-card">
-    <div class="rules-brand">
-      <img src="/assets/apex-logo.png" alt="APEX Training Lab">
-      <div>
-        <div class="section-label">APEX TRAINING LAB</div>
-        <div class="rules-title">ΚΑΝΟΝΕΣ APEX</div>
-      </div>
-    </div>
-    <div class="rules-list">
-      <div>✓ Οι προπονήσεις διαρκούν 60 λεπτά.</div>
-      <div>✓ Η ακύρωση ραντεβού επιτρέπεται μέχρι 3 ώρες πριν.</div>
-      <div>✓ Από 3 ώρες και κάτω η ακύρωση δεν γίνεται από τον λογαριασμό.</div>
-      <div>✓ Ακύρωση ή αλλαγή μετά το όριο γίνεται μόνο κατόπιν επικοινωνίας με το APEX.</div>
-      <div>✓ Σε περίπτωση μη εμφάνισης ισχύουν οι κανόνες χρέωσης του πακέτου.</div>
-      <div>✓ Παρακαλούμε να τηρείται η ώρα του ραντεβού και οι κανόνες του χώρου.</div>
-      <div>✓ Στους χώρους προπόνησης δεν επιτρέπονται παπούτσια.</div>
-    </div>
-  </section>
-
-  <section class="card next">
-    <div class="section-label">ΤΟ ΕΠΟΜΕΝΟ ΜΟΥ ΡΑΝΤΕΒΟΥ</div>
+  <div class="next fade">
+    <svg class="a" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L96 96 H80 L50 34 L20 96 H4 Z" fill="#fff"/></svg>
+    <div class="lbl">Το επόμενο ραντεβού μου</div>
     <div id="nextAppointment"></div>
-    <div class="actions">
-      <button id="bookingBtn" class="primary">ΚΛΕΙΣΕ ΡΑΝΤΕΒΟΥ</button>
-      <button id="refreshBtn" class="secondary">ΑΝΑΝΕΩΣΗ</button>
+    <div class="next-actions">
+      <button id="bookingBtn" class="btn btn-light" type="button">Κλείσε ραντεβού</button>
+      <button id="refreshBtn" class="btn btn-dark" type="button" aria-label="Ανανέωση">Ανανέωση</button>
     </div>
-  </section>
+  </div>
 
-  <section id="bookingPanel" class="booking-panel hidden">
-    <h2>ΚΛΕΙΣΕ ΤΟ ΡΑΝΤΕΒΟΥ ΣΟΥ</h2>
-    <div id="bookingAccess" class="muted"></div>
-    <div class="booking-grid" style="margin-top:12px">
-      <input id="bookingDate" type="date">
-      <select id="bookingService">
+  <div class="grid2 fade" id="subscription"></div>
+
+  <section id="bookingPanel" class="sec booking-panel hidden">
+    <h2>Νέα κράτηση</h2>
+    <div id="bookingAccess" class="access"></div>
+    <div id="bookingControls">
+      <div class="seg" id="serviceSeg" role="group" aria-label="Υπηρεσία">
+        <button type="button" data-service="Mini Group" aria-pressed="true">Mini Group</button>
+        <button type="button" data-service="Personal Training" aria-pressed="false">Personal Training</button>
+      </div>
+      <select id="bookingService" class="legacy" aria-hidden="true" tabindex="-1">
         <option value="Mini Group">Mini Group</option>
         <option value="Personal Training">Personal Training</option>
       </select>
+      <div class="days" id="days" aria-label="Επιλογή ημέρας"></div>
+      <label class="date-more">Άλλη ημερομηνία <input id="bookingDate" type="date"></label>
+      <div id="slotList" class="slot-list" aria-live="polite"></div>
     </div>
-    <div class="booking-note">Διάλεξε μόνο ημέρα και υπηρεσία. Τα στοιχεία σου είναι ήδη αποθηκευμένα στον λογαριασμό σου.</div>
-    <div id="slotList" class="slot-list"></div>
-    <div id="bookingMessage" class="booking-message"></div>
+    <div id="bookingMessage" class="booking-message" role="status"></div>
+    <p class="booking-note">Οι κρατήσεις κλείνουν 2 ώρες πριν την προπόνηση. Ακύρωση από εδώ έως 3 ώρες πριν.</p>
   </section>
 
-  <section class="card">
-    <h2>Η ΣΥΝΔΡΟΜΗ ΜΟΥ</h2>
-    <div id="subscription"></div>
-  </section>
-
-  <section class="card">
-    <h2>ΤΑ ΕΠΟΜΕΝΑ ΡΑΝΤΕΒΟΥ ΜΟΥ</h2>
+  <section class="sec">
+    <h2>Επόμενα ραντεβού <small id="upcomingCount"></small></h2>
     <div id="upcomingList"></div>
   </section>
 
-  <section class="card">
-    <h2>ΙΣΤΟΡΙΚΟ</h2>
+  <details class="rules">
+    <summary>Κανόνες APEX</summary>
+    <ul class="rules-list">
+      <li>Οι προπονήσεις διαρκούν 60 λεπτά.</li>
+      <li>Νέα κράτηση γίνεται έως 2 ώρες πριν την προπόνηση.</li>
+      <li>Η ακύρωση ραντεβού επιτρέπεται από τον λογαριασμό έως 3 ώρες πριν.</li>
+      <li>Ακύρωση ή αλλαγή μετά το όριο γίνεται μόνο κατόπιν επικοινωνίας με το APEX.</li>
+      <li>Σε περίπτωση μη εμφάνισης ισχύουν οι κανόνες χρέωσης του πακέτου.</li>
+      <li>Παρακαλούμε να τηρείται η ώρα του ραντεβού και οι κανόνες του χώρου.</li>
+      <li>Στους χώρους προπόνησης δεν επιτρέπονται παπούτσια.</li>
+    </ul>
+  </details>
+
+  <section class="sec">
+    <h2>Ιστορικό <small id="historyCount"></small></h2>
     <div id="history"></div>
   </section>
 
-  <section class="card">
-    <h2>ΠΡΟΦΙΛ</h2>
+  <section class="sec">
+    <h2>Προφίλ</h2>
     <div id="profile"></div>
   </section>
 
-  <div id="accountError" class="error"></div>
+  <div id="accountError" class="error" role="alert"></div>
 </section>
 </div>
 
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="sheet">
+    <h3 id="modalTitle"></h3>
+    <div class="big" id="modalBig"></div>
+    <p id="modalText"></p>
+    <div class="acts">
+      <button class="btn btn-dark" id="modalNo" type="button">Πίσω</button>
+      <button class="btn btn-blue" id="modalYes" type="button">Επιβεβαίωση</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
 <script>
 "use strict";
+const $=id=>document.getElementById(id);
+const BLOCKED={2:["22:00"],4:["22:00"],6:["14:00"]};
+const BOOKING_WINDOW_DAYS=30;
+let lastData=null;
+let bookingBusy=false;
+let slotsSeq=0;
+let lockedService="";
 
-const $ = id => document.getElementById(id);
-
-async function api(url, options={}){
-  const r = await fetch(url,{
-    credentials:"same-origin",
-    cache:"no-store",
-    ...options,
-    headers:{
-      "Content-Type":"application/json",
-      ...(options.headers||{})
-    }
-  });
-  const data = await r.json().catch(()=>({}));
-  if(!r.ok) throw new Error(data.error || "Παρουσιάστηκε σφάλμα.");
+/* ---------- API ---------- */
+class AuthError extends Error{}
+async function api(url,options={}){
+  let r;
+  try{
+    r=await fetch(url,{credentials:"same-origin",cache:"no-store",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});
+  }catch(e){throw new Error("Δεν υπάρχει σύνδεση στο internet. Δοκίμασε ξανά.");}
+  const data=await r.json().catch(()=>({}));
+  if(r.status===401&&!url.includes("/auth/login"))throw new AuthError(data.error||"Η σύνδεση έληξε. Συνδέσου ξανά.");
+  if(!r.ok)throw new Error(data.error||"Παρουσιάστηκε σφάλμα.");
   return data;
 }
+function esc(s){return String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[m]));}
 
-function esc(s){
-  return String(s ?? "").replace(/[&<>"']/g,m=>({
-    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
-  }[m]));
+/* ---------- dates ---------- */
+function athensToday(offset=0){
+  const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Athens",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(Date.now()+offset*86400000));
+  const o={};for(const p of parts)if(p.type!=="literal")o[p.type]=p.value;
+  return `${o.year}-${o.month}-${o.day}`;
+}
+function ymd(s){const[y,m,d]=String(s).split("-").map(Number);return new Date(Date.UTC(y,m-1,d,12));}
+function fmt(s,opt){return s?new Intl.DateTimeFormat("el-GR",{timeZone:"UTC",...opt}).format(ymd(s)):"";}
+const prettyDate=d=>fmt(d,{weekday:"long",day:"numeric",month:"long"});
+const shortDate=d=>fmt(d,{day:"numeric",month:"short",year:"numeric"});
+function athensOffsetMs(at){
+  const p={};for(const x of new Intl.DateTimeFormat("en-US",{timeZone:"Europe/Athens",hourCycle:"h23",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}).formatToParts(at))if(x.type!=="literal")p[x.type]=+x.value;
+  return Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute,p.second)-at.getTime();
+}
+function appointmentMs(date,time){
+  const[y,m,d]=String(date).split("-").map(Number);const[h,mi]=String(time).split(":").map(Number);
+  const guess=Date.UTC(y,m-1,d,h,mi);return guess-athensOffsetMs(new Date(guess));
+}
+function untilText(date,time){
+  const diff=appointmentMs(date,time)-Date.now();
+  if(!Number.isFinite(diff))return"";
+  if(diff<=0)return"Σε εξέλιξη";
+  const mins=Math.round(diff/60000),d=Math.floor(mins/1440),h=Math.floor(mins%1440/60),m=mins%60;
+  if(d>0)return`Σε ${d} ${d===1?"ημέρα":"ημέρες"}${h?` και ${h} ${h===1?"ώρα":"ώρες"}`:""}`;
+  if(h>0)return`Σε ${h} ${h===1?"ώρα":"ώρες"} και ${m}′`;
+  return`Σε ${m} λεπτά`;
 }
 
-function prettyDate(date){
-  if(!date) return "";
-  const d=new Date(date+"T12:00:00");
-  return new Intl.DateTimeFormat("el-GR",{
-    weekday:"long",day:"numeric",month:"long",year:"numeric"
-  }).format(d);
+/* ---------- UI helpers ---------- */
+let toastT=null;
+function toast(t,err=false){const el=$("toast");el.textContent=t;el.classList.toggle("err",err);el.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove("show"),3400);}
+function confirmBox(title,big,text,yesLabel="Επιβεβαίωση",danger=false){
+  return new Promise(res=>{
+    const m=$("modal");$("modalTitle").textContent=title;$("modalBig").textContent=big||"";$("modalText").textContent=text||"";
+    const yes=$("modalYes"),no=$("modalNo");yes.textContent=yesLabel;
+    yes.style.background=danger?"#c43c4c":"";
+    const done=v=>{m.classList.remove("show");yes.onclick=no.onclick=m.onclick=null;document.removeEventListener("keydown",key);res(v);};
+    const key=e=>{if(e.key==="Escape")done(false);};
+    yes.onclick=()=>done(true);no.onclick=()=>done(false);m.onclick=e=>{if(e.target===m)done(false);};
+    document.addEventListener("keydown",key);
+    m.classList.add("show");setTimeout(()=>yes.focus(),50);
+  });
 }
-
-function shortDate(date){
-  if(!date) return "";
-  const d=new Date(date+"T12:00:00");
-  return new Intl.DateTimeFormat("el-GR",{
-    day:"numeric",month:"long",year:"numeric"
-  }).format(d);
-}
-
 function statusLabel(state){
-  const map={
-    ACTIVE:"ΕΝΕΡΓΗ",
-    EXPIRED:"ΛΗΞΗ ΣΥΝΔΡΟΜΗΣ",
-    SESSIONS_EXHAUSTED:"ΕΞΑΝΤΛΗΘΗΚΑΝ ΟΙ ΣΥΝΕΔΡΙΕΣ",
-    NOT_STARTED:"ΔΕΝ ΕΧΕΙ ΞΕΚΙΝΗΣΕΙ",
-    DISABLED:"ΑΝΕΝΕΡΓΟΣ ΛΟΓΑΡΙΑΣΜΟΣ",
-    NO_SUBSCRIPTION:"ΧΩΡΙΣ ΣΥΝΔΡΟΜΗ",
-    NO_CLIENT:"ΜΗ ΔΙΑΘΕΣΙΜΟΣ ΛΟΓΑΡΙΑΣΜΟΣ"
-  };
-  return map[state?.reason] || "ΚΑΤΑΣΤΑΣΗ ΛΟΓΑΡΙΑΣΜΟΥ";
+  const map={ACTIVE:"Ενεργή",EXPIRED:"Έληξε",SESSIONS_EXHAUSTED:"Εξαντλήθηκαν οι συνεδρίες",NOT_STARTED:"Δεν έχει ξεκινήσει",DISABLED:"Ανενεργός λογαριασμός",NO_SUBSCRIPTION:"Χωρίς συνδρομή",NO_CLIENT:"Μη διαθέσιμος λογαριασμός"};
+  return map[state?.reason]||"Κατάσταση λογαριασμού";
 }
 
-function canCancelAppointment(b){
-  return !!b && b.can_cancel === true;
-}
-
+/* ---------- render ---------- */
+function canCancelAppointment(b){return !!b&&b.can_cancel===true;}
 function cancelButton(b){
-  const allowed=canCancelAppointment(b);
-  if(allowed){
-    return `<button class="cancel-btn" type="button" onclick="cancelAppointment(${Number(b.booking_id)})">ΑΚΥΡΩΣΗ ΡΑΝΤΕΒΟΥ</button>`;
-  }
-  return `<button class="cancel-btn" type="button" disabled title="Η ακύρωση κλειδώνει 3 ώρες πριν">ΑΚΥΡΩΣΗ ΚΛΕΙΔΩΜΕΝΗ (≤ 3 ΩΡΕΣ)</button>`;
+  if(canCancelAppointment(b))return`<button class="cancel-btn" type="button" onclick="cancelAppointment(${Number(b.booking_id)})">Ακύρωση</button>`;
+  return`<button class="cancel-btn" type="button" disabled title="Η ακύρωση κλειδώνει 3 ώρες πριν">Κλειδωμένη</button>`;
 }
-
 function renderNext(rows){
   const box=$("nextAppointment");
   if(!rows.length){
-    box.innerHTML=`
-      <div class="next-empty">Δεν υπάρχει επόμενο ραντεβού.</div>
-      <div class="muted">Κλείσε το επόμενο ραντεβού σου από το κουμπί παρακάτω.</div>`;
+    box.innerHTML=`<div class="empty">Κανένα ραντεβού ακόμα</div><div class="empty-sub">Κλείσε την επόμενη προπόνησή σου σε λίγα δευτερόλεπτα.</div>`;
     return;
   }
   const b=rows[0];
   box.innerHTML=`
-    <div style="margin-top:12px"><span class="next-badge">ΕΠΟΜΕΝΟ ΡΑΝΤΕΒΟΥ</span></div>
-    <div class="next-date">${esc(prettyDate(b.date))}</div>
-    <div class="next-time">${esc(b.time)}</div>
-    <div class="next-service">${esc(b.service)}</div>
-    ${cancelButton(b)}`;
+    <div class="when">${esc(b.time)}</div>
+    <div class="date">${esc(prettyDate(b.date))}</div>
+    <span class="svc">${esc(b.service)}</span>
+    <div class="count" id="countdown" data-date="${esc(b.date)}" data-time="${esc(b.time)}">${esc(untilText(b.date,b.time))}</div>
+    ${canCancelAppointment(b)?`<button class="cancel-btn" style="margin-top:14px;background:rgba(3,11,22,.35);color:#fff" type="button" onclick="cancelAppointment(${Number(b.booking_id)})">Ακύρωση ραντεβού</button>`:`<div style="margin-top:12px;font-size:13.5px;color:rgba(255,255,255,.75)">Η ακύρωση από τον λογαριασμό έχει κλειδώσει (λιγότερο από 3 ώρες).</div>`}`;
 }
-
 function renderUpcoming(rows){
   const box=$("upcomingList");
-  if(!rows.length){
-    box.innerHTML=`<p class="muted">Δεν υπάρχουν προγραμματισμένα επόμενα ραντεβού.</p>`;
-    return;
-  }
+  $("upcomingCount").textContent=rows.length?`${rows.length}`:"";
+  if(!rows.length){box.innerHTML=`<p class="muted">Δεν υπάρχουν προγραμματισμένα ραντεβού.</p>`;return;}
   box.innerHTML=rows.map(b=>`
     <div class="appointment">
-      <div class="app-date">${esc(prettyDate(b.date))}</div>
-      <div class="app-time">${esc(b.time)}</div>
-      <div class="app-service">${esc(b.service)}</div>
+      <div class="cal"><b>${esc(ymd(b.date).getUTCDate())}</b><span>${esc(fmt(b.date,{month:"short"}).replace(".",""))}</span></div>
+      <div><div class="app-time">${esc(b.time)}</div><div class="app-service">${esc(fmt(b.date,{weekday:"long"}))} · ${esc(b.service)}</div></div>
       ${cancelButton(b)}
-    </div>
-  `).join("");
+    </div>`).join("");
 }
-
 async function cancelAppointment(bookingId){
-  if(!bookingId) return;
-  if(!confirm("Θέλεις σίγουρα να ακυρώσεις αυτό το ραντεβού;")) return;
-
+  if(!bookingId)return;
+  const b=(lastData?.upcoming_bookings||[]).find(x=>Number(x.booking_id)===Number(bookingId));
+  const ok=await confirmBox("Ακύρωση ραντεβού",b?`${b.time}`:"",b?`${prettyDate(b.date)} · ${b.service}. Θέλεις σίγουρα να το ακυρώσεις;`:"Θέλεις σίγουρα να ακυρώσεις αυτό το ραντεβού;","Ναι, ακύρωση",true);
+  if(!ok)return;
   try{
-    await api("/api/premium/booking/cancel",{
-      method:"POST",
-      body:JSON.stringify({booking_id:bookingId})
-    });
-    alert("Το ραντεβού ακυρώθηκε επιτυχώς.");
-    await loadAccount();
+    await api("/api/premium/booking/cancel",{method:"POST",body:JSON.stringify({booking_id:bookingId})});
+    toast("Το ραντεβού ακυρώθηκε");
   }catch(e){
-    alert(e.message);
-    await loadAccount();
+    if(e instanceof AuthError)return showLogin(e.message);
+    toast(e.message,true);
   }
+  await safeLoad();
 }
+window.cancelAppointment=cancelAppointment;
 
 function renderSubscription(d){
-  const box=$("subscription");
-  const s=d.subscription;
-  const state=d.state || {};
-
+  const box=$("subscription");const s=d.subscription;const state=d.state||{};
+  const isActive=state.reason==="ACTIVE";
   if(!s){
-    box.innerHTML=`
-      <div class="badge inactive">${esc(statusLabel(state))}</div>
-      <p class="muted">Δεν υπάρχει ενεργή συνδρομή αυτή τη στιγμή.</p>`;
+    box.innerHTML=`<div class="tile" style="grid-column:1/-1"><div class="k">Συνδρομή</div><div class="v" style="font-size:30px">Καμία ενεργή</div><span class="badge bad">${esc(statusLabel(state))}</span></div>`;
     return;
   }
-
-  const isActive=state.reason==="ACTIVE";
-  const badgeClass=isActive?"active":"inactive";
-
+  const total=Number(s.package_sessions)||0,used=Number(s.used)||0,rem=Number(s.remaining)||0;
+  const pct=total?Math.min(100,Math.round(used/total*100)):0;
+  const daysLeft=s.end_date?Math.ceil((ymd(s.end_date)-ymd(athensToday()))/86400000):null;
+  const low=isActive&&(rem<=2||(daysLeft!==null&&daysLeft<=7));
   box.innerHTML=`
-    <div class="balance">
-      <div class="balance-num">${Number(s.remaining)||0}<small> συνεδρίες υπόλοιπο</small></div>
-      <div style="margin-top:12px">
-        <span class="badge ${badgeClass}">${esc(statusLabel(state))}</span>
-      </div>
+    <div class="tile">
+      <div class="k">Υπόλοιπο συνεδριών</div>
+      <div class="v">${rem}<small> / ${total}</small></div>
+      <div class="bar" aria-label="Χρησιμοποιήθηκαν ${used} από ${total}"><i style="width:0" data-w="${pct}%"></i></div>
+      <span class="badge ${isActive?(low?"warn":"ok"):"bad"}">${esc(low&&isActive?(rem<=2?"Λίγες συνεδρίες":"Λήγει σύντομα"):statusLabel(state))}</span>
     </div>
-    <div class="row"><span class="label">ΠΑΚΕΤΟ</span><span class="value">${esc(s.package_sessions)} ΣΥΝΕΔΡΙΕΣ</span></div>
-    <div class="row"><span class="label">ΧΡΗΣΙΜΟΠΟΙΗΘΗΚΑΝ</span><span class="value">${esc(s.used)}</span></div>
-    <div class="row"><span class="label">ΥΠΟΛΟΙΠΟ</span><span class="value">${esc(s.remaining)}</span></div>
-    <div class="row"><span class="label">ΕΝΑΡΞΗ</span><span class="value">${esc(s.start_date)}</span></div>
-    <div class="row"><span class="label">ΛΗΞΗ</span><span class="value">${esc(s.end_date)}</span></div>`;
+    <div class="tile">
+      <div class="k">Λήξη πακέτου</div>
+      <div class="v" style="font-size:32px;margin-top:10px">${esc(s.end_date?shortDate(s.end_date):"—")}</div>
+      <div class="k" style="margin-top:10px">${daysLeft!==null?(daysLeft>=0?`Σε ${daysLeft} ${daysLeft===1?"ημέρα":"ημέρες"}`:"Έχει λήξει"):""}</div>
+      <div class="k" style="margin-top:4px">Έναρξη ${esc(s.start_date?shortDate(s.start_date):"—")} · ${used} χρησιμοποιήθηκαν</div>
+    </div>`;
+  requestAnimationFrame(()=>box.querySelectorAll(".bar i").forEach(i=>i.style.width=i.dataset.w));
 }
-
 function renderProfile(client){
-  $("welcome").textContent="Καλώς ήρθες, "+client.name;
+  const first=String(client.name||"").trim().split(/\s+/)[0]||"";
+  $("welcome").textContent=first?`Γεια σου, ${first}`:"Καλώς ήρθες";
   $("profile").innerHTML=`
-    <div class="row"><span class="label">ΟΝΟΜΑ</span><span class="value">${esc(client.name)}</span></div>
-    <div class="row"><span class="label">ΤΗΛΕΦΩΝΟ</span><span class="value">${esc(client.phone)}</span></div>
-    ${client.email?`<div class="row"><span class="label">EMAIL</span><span class="value">${esc(client.email)}</span></div>`:""}`;
+    <div class="row"><span class="label">Όνομα</span><span class="value">${esc(client.name)}</span></div>
+    <div class="row"><span class="label">Τηλέφωνο</span><span class="value">${esc(client.phone)}</span></div>
+    ${client.email?`<div class="row"><span class="label">Email</span><span class="value">${esc(client.email)}</span></div>`:""}`;
 }
-
+let historyLimit=10;
 function renderHistory(rows){
   const box=$("history");
-  if(!rows.length){
-    box.innerHTML=`<p class="muted">Δεν υπάρχει ιστορικό ακόμα.</p>`;
-    return;
-  }
-  box.innerHTML=rows.slice(0,50).map(r=>{
-    const manual=r.source==="MANUAL_ATTENDANCE";
-    const cancelled=r.status==="CANCELLED";
-    let title=manual?"ΧΕΙΡΟΚΙΝΗΤΗ ΠΑΡΟΥΣΙΑ":cancelled?"ΑΚΥΡΩΘΗΚΕ":"ΡΑΝΤΕΒΟΥ";
-    let badge=manual?"ΠΑΡΟΥΣΙΑ":cancelled?(r.counted?"ΧΡΕΩΘΗΚΕ":"ΔΕΝ ΧΡΕΩΘΗΚΕ"):"ΟΛΟΚΛΗΡΩΘΗΚΕ";
-    return `<div class="history-item">
-      <div style="display:flex;justify-content:space-between;gap:10px;align-items:center">
-        <b>${esc(title)}</b>
-        <span class="badge ${manual||!cancelled?"active":"neutral"}">${esc(badge)}</span>
-      </div>
-      <div class="history-meta">${esc(shortDate(r.date))}${r.time?" • "+esc(r.time):""} • ${esc(r.service||"")}</div>
-      ${r.notes?`<div class="history-meta">${esc(r.notes)}</div>`:""}
-    </div>`;
+  $("historyCount").textContent=rows.length?`${rows.length}`:"";
+  if(!rows.length){box.innerHTML=`<p class="muted">Δεν υπάρχει ιστορικό ακόμα.</p>`;return;}
+  const list=rows.slice(0,Math.min(historyLimit,50)).map(r=>{
+    const manual=r.source==="MANUAL_ATTENDANCE",cancelled=r.status==="CANCELLED";
+    const title=manual?"Χειροκίνητη παρουσία":cancelled?"Ακυρώθηκε":"Προπόνηση";
+    const badge=manual?"Παρουσία":cancelled?(r.counted?"Χρεώθηκε":"Δεν χρεώθηκε"):"Ολοκληρώθηκε";
+    const cls=manual||!cancelled?"ok":(r.counted?"bad":"neutral");
+    return`<div class="history-item"><div><b>${esc(title)}</b><div class="history-meta">${esc(shortDate(r.date))}${r.time?" · "+esc(r.time):""}${r.service?" · "+esc(r.service):""}</div>${r.notes?`<div class="history-meta">${esc(r.notes)}</div>`:""}</div><span class="badge ${cls}">${esc(badge)}</span></div>`;
   }).join("");
+  const more=rows.length>historyLimit&&historyLimit<50?`<button class="btn btn-dark more" type="button" onclick="historyLimit=50;renderHistory(lastData.booking_history||[])">Δες όλο το ιστορικό</button>`:"";
+  box.innerHTML=list+more;
 }
 
-async function loadAccount(){
-  const d=await api("/api/premium/me");
-  const upcoming=Array.isArray(d.upcoming_bookings) ? d.upcoming_bookings : [];
-
-  renderProfile(d.client);
-  renderSubscription(d);
-  renderUpcoming(upcoming);
-  renderNext(upcoming);
-  renderHistory(d.booking_history || []);
-  setupBooking(d);
+/* ---------- booking ---------- */
+function syncSeg(){
+  const sel=$("bookingService");
+  $("serviceSeg").querySelectorAll("button").forEach(b=>{
+    b.disabled=sel.disabled||(lockedService&&b.dataset.service!==lockedService);
+    b.setAttribute("aria-pressed",sel.value===b.dataset.service?"true":"false");
+  });
 }
-
-function athensToday(){
-  const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Athens",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
-  const o={}; for(const p of parts) if(p.type!=="literal") o[p.type]=p.value;
-  return `${o.year}-${o.month}-${o.day}`;
+$("serviceSeg").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-service]");if(!b||b.disabled)return;
+  if($("bookingService").value===b.dataset.service)return;
+  $("bookingService").value=b.dataset.service;syncSeg();loadClientSlots();
+});
+function renderDays(){
+  const box=$("days"),cur=$("bookingDate").value,dis=$("bookingDate").disabled;
+  box.innerHTML="";
+  for(let i=0;i<14;i++){
+    const ds=athensToday(i),dt=ymd(ds);
+    const b=document.createElement("button");
+    b.type="button";b.disabled=dis;
+    b.className="day"+(ds===cur?" sel":"")+(dt.getUTCDay()===0?" closed":"");
+    b.innerHTML=`<span class="dw">${i===0?"Σήμερα":i===1?"Αύριο":esc(fmt(ds,{weekday:"short"}).replace(".",""))}</span><span class="dn">${dt.getUTCDate()}</span><span class="dm">${esc(fmt(ds,{month:"short"}).replace(".",""))}</span>`;
+    b.onclick=()=>{$("bookingDate").value=ds;renderDays();loadClientSlots();};
+    box.appendChild(b);
+  }
 }
-
 function setupBooking(d){
-  const panel=$("bookingPanel");
-  const access=$("bookingAccess");
-  const reason=d?.state?.reason || "INACTIVE";
-  const active=reason==="ACTIVE";
+  const panel=$("bookingPanel"),access=$("bookingAccess");
+  const reason=d?.state?.reason||"INACTIVE";const active=reason==="ACTIVE";
   panel.classList.remove("hidden");
-
+  const date=$("bookingDate");
+  date.min=athensToday();date.max=athensToday(BOOKING_WINDOW_DAYS);
   if(!active){
     const messages={
       EXPIRED:"Η συνδρομή σου έχει λήξει. Δεν μπορείς να κλείσεις νέο ραντεβού μέχρι να ανανεωθεί.",
@@ -449,157 +513,143 @@ function setupBooking(d){
       DISABLED:"Ο λογαριασμός σου είναι προσωρινά ανενεργός. Επικοινώνησε με το APEX Training Lab.",
       NO_SUBSCRIPTION:"Δεν υπάρχει ενεργή συνδρομή στον λογαριασμό σου. Επικοινώνησε με το APEX Training Lab για ανανέωση."
     };
-    access.textContent=messages[reason] || "Για online κράτηση μέσα από τον λογαριασμό απαιτείται ενεργή συνδρομή.";
-    access.style.color="#ffb0b0";
-    access.style.fontWeight="800";
-    $("bookingDate").disabled=true;
-    $("bookingService").disabled=true;
+    access.textContent=messages[reason]||"Για online κράτηση μέσα από τον λογαριασμό απαιτείται ενεργή συνδρομή.";
+    access.className="access bad";
+    $("bookingControls").classList.add("hidden");
+    date.disabled=true;$("bookingService").disabled=true;
     $("slotList").innerHTML="";
-    $("bookingMessage").className="booking-message";
-    $("bookingMessage").textContent="";
     return;
   }
-
-  access.textContent="Η κράτηση γίνεται απευθείας από τον λογαριασμό σου. Δεν χρειάζεται να ξαναγράψεις όνομα ή τηλέφωνο.";
-  access.style.color="";
-  access.style.fontWeight="";
-  $("bookingDate").disabled=false;
-  $("bookingService").disabled=false;
-  const date=$("bookingDate");
-  if(!date.value){ date.value=athensToday(); }
-  loadClientSlots();
+  access.textContent="Διάλεξε υπηρεσία, ημέρα και ώρα. Τα στοιχεία σου είναι ήδη αποθηκευμένα.";
+  access.className="access";
+  $("bookingControls").classList.remove("hidden");
+  date.disabled=false;$("bookingService").disabled=false;
+  const svc=d?.subscription?.service_type||d?.subscription?.service||d?.client?.service_type;
+  lockedService=(svc&&[...$("bookingService").options].some(o=>o.value===svc))?svc:"";
+  if(lockedService)$("bookingService").value=lockedService;
+  if(!date.value||date.value<date.min)date.value=athensToday();
+  syncSeg();renderDays();
 }
-
-async function loadClientSlots(){
-  const list=$("slotList");
-  const msg=$("bookingMessage");
-  msg.className="booking-message"; msg.textContent="";
-  const date=$("bookingDate").value;
-  const service=$("bookingService").value;
-  if(!date){list.innerHTML="";return;}
-  list.innerHTML=`<div class="muted">Φόρτωση ωρών...</div>`;
+async function loadClientSlots(opts={}){
+  const list=$("slotList"),msg=$("bookingMessage");
+  if(!opts.keepMsg){msg.className="booking-message";msg.textContent="";}
+  const date=$("bookingDate").value,service=$("bookingService").value;
+  if(!date||$("bookingDate").disabled){list.innerHTML="";return;}
+  const seq=++slotsSeq;
+  if(!opts.silent)list.innerHTML=`<div class="skel"></div><div class="skel"></div><div class="skel"></div>`;
   try{
-    const rows=await api(`/api/premium/booking/slots?date=${encodeURIComponent(date)}&service=${encodeURIComponent(service)}`);
-    if(!rows.length){list.innerHTML=`<div class="muted">Δεν υπάρχουν διαθέσιμες ώρες για αυτή την ημέρα.</div>`;return;}
-    list.innerHTML=rows.map(x=>`<button class="slot-btn" type="button" onclick="bookClientSlot(${Number(x.id)})">${esc(x.time)}</button>`).join("");
+    let rows=await api(`/api/premium/booking/slots?date=${encodeURIComponent(date)}&service=${encodeURIComponent(service)}`);
+    if(seq!==slotsSeq)return;
+    const blocked=BLOCKED[ymd(date).getUTCDay()]||[];
+    rows=(Array.isArray(rows)?rows:[]).filter(x=>!blocked.includes(String(x.time).slice(0,5)));
+    if(!rows.length){list.innerHTML=`<div class="slot-note">${ymd(date).getUTCDay()===0?"Την Κυριακή δεν υπάρχουν προπονήσεις.":"Δεν υπάρχουν διαθέσιμες ώρες για αυτή την ημέρα. Δοκίμασε άλλη."}</div>`;return;}
+    const group=service==="Mini Group";
+    list.innerHTML=rows.map(x=>`<button class="slot-btn" type="button" onclick="bookClientSlot(${Number(x.id)},'${esc(x.time)}')">${esc(x.time)}<small>${group&&x.remaining!=null?`Μένουν ${esc(x.remaining)}`:"Διαθέσιμο"}</small></button>`).join("");
   }catch(e){
-    list.innerHTML=""; msg.textContent=e.message; msg.className="booking-message err";
+    if(seq!==slotsSeq)return;
+    if(e instanceof AuthError)return showLogin(e.message);
+    list.innerHTML="";msg.textContent=e.message;msg.className="booking-message err";
   }
 }
-
-async function bookClientSlot(slotId){
-  if(!slotId) return;
+async function bookClientSlot(slotId,time){
+  if(!slotId||bookingBusy)return;
   const msg=$("bookingMessage");
-  msg.className="booking-message"; msg.textContent="";
-  if(!confirm("Να κλείσω αυτή την ώρα;")) return;
+  const date=$("bookingDate").value,service=$("bookingService").value;
+  const ok=await confirmBox("Επιβεβαίωση κράτησης",time||"",`${prettyDate(date)} · ${service}`,"Κλείσε το");
+  if(!ok)return;
+  bookingBusy=true;
+  $("slotList").querySelectorAll("button").forEach(b=>b.disabled=true);
   try{
     const result=await api("/api/premium/booking/book",{method:"POST",body:JSON.stringify({slot_id:slotId})});
     msg.textContent=result.message||"Το ραντεβού καταχωρήθηκε επιτυχώς.";
     msg.className="booking-message ok";
-    await loadAccount();
+    toast("Το ραντεβού κλείστηκε");
+    await safeLoad({keepMsg:true});
+    window.scrollTo({top:0,behavior:"smooth"});
   }catch(e){
-    msg.textContent=e.message; msg.className="booking-message err";
-    await loadClientSlots();
+    if(e instanceof AuthError)return showLogin(e.message);
+    msg.textContent=e.message;msg.className="booking-message err";
+    await loadClientSlots({keepMsg:true});
+  }finally{bookingBusy=false;}
+}
+window.bookClientSlot=bookClientSlot;
+$("bookingDate").addEventListener("change",()=>{const d=$("bookingDate");if(d.value&&d.value<d.min)d.value=d.min;renderDays();loadClientSlots();});
+$("bookingService").addEventListener("change",()=>{syncSeg();loadClientSlots();});
+
+/* ---------- load ---------- */
+async function loadAccount(opts={}){
+  const d=await api("/api/premium/me");
+  lastData=d;
+  const upcoming=Array.isArray(d.upcoming_bookings)?d.upcoming_bookings:[];
+  renderProfile(d.client||{});
+  renderSubscription(d);
+  renderUpcoming(upcoming);
+  renderNext(upcoming);
+  renderHistory(d.booking_history||[]);
+  const wasDisabled=$("bookingDate").disabled;
+  setupBooking(d);
+  if(!opts.silent||wasDisabled)loadClientSlots(opts);
+  else loadClientSlots({silent:true,keepMsg:true});
+  $("lastSync").textContent="Ενημερώθηκε "+new Intl.DateTimeFormat("el-GR",{hour:"2-digit",minute:"2-digit",timeZone:"Europe/Athens"}).format(new Date());
+}
+async function safeLoad(opts={}){
+  try{await loadAccount(opts);$("accountError").classList.remove("show");}
+  catch(e){
+    if(e instanceof AuthError)return showLogin(e.message);
+    $("accountError").textContent=e.message;$("accountError").classList.add("show");
   }
 }
+function showAccount(){$("loginCard").classList.add("hidden");$("account").classList.remove("hidden");$("logoutBtn").classList.remove("hidden");}
+function showLogin(message){
+  $("account").classList.add("hidden");$("logoutBtn").classList.add("hidden");$("loginCard").classList.remove("hidden");
+  if(message){$("loginError").textContent=message;$("loginError").classList.add("show");}
+}
 
-$("bookingDate").addEventListener("change",loadClientSlots);
-$("bookingService").addEventListener("change",loadClientSlots);
-
+/* ---------- auth ---------- */
 async function login(){
-  $("loginError").style.display="none";
-  const phone=$("loginKey").value.trim();
-  const password=$("loginPassword").value;
-
-  if(!phone || !password){
-    $("loginError").textContent="Συμπλήρωσε το τηλέφωνό σου και τον κωδικό σου.";
-    $("loginError").style.display="block";
-    return;
-  }
-
-  const btn=$("loginBtn");
-  btn.disabled=true;
-  btn.textContent="ΣΥΝΔΕΣΗ...";
-
+  $("loginError").classList.remove("show");
+  const phone=$("loginKey").value.trim(),password=$("loginPassword").value;
+  if(!phone||!password){$("loginError").textContent="Συμπλήρωσε το τηλέφωνό σου και τον κωδικό σου.";$("loginError").classList.add("show");return;}
+  const btn=$("loginBtn");btn.disabled=true;btn.innerHTML=`<span class="spin"></span> ΣΥΝΔΕΣΗ...`;
   try{
-    await api("/api/premium/auth/login",{
-      method:"POST",
-      body:JSON.stringify({phone,password})
-    });
+    await api("/api/premium/auth/login",{method:"POST",body:JSON.stringify({phone,password})});
     await loadAccount();
-    $("loginCard").classList.add("hidden");
-    $("account").classList.remove("hidden");
-  }catch(e){
-    $("loginError").textContent=e.message;
-    $("loginError").style.display="block";
-  }finally{
-    btn.disabled=false;
-    btn.textContent="ΣΥΝΔΕΣΗ";
-  }
+    showAccount();$("loginPassword").value="";
+  }catch(e){$("loginError").textContent=e.message;$("loginError").classList.add("show");}
+  finally{btn.disabled=false;btn.textContent="ΣΥΝΔΕΣΗ";}
 }
-
 async function logout(){
   try{await api("/api/premium/auth/logout",{method:"POST"});}catch(e){}
   location.reload();
 }
 
-async function refresh(){
-  $("accountError").style.display="none";
-  try{await loadAccount();}
-  catch(e){
-    $("accountError").textContent=e.message;
-    $("accountError").style.display="block";
-  }
-}
-
-/*
- * Αυτόματος συγχρονισμός συνδρομής:
- * Το /api/premium/me επιστρέφει την πιο πρόσφατη συνδρομή από τη βάση.
- * Όταν γίνει ανανέωση από το Premium Admin, η καρτέλα του πελάτη
- * ενημερώνεται αυτόματα χωρίς αποσύνδεση ή χειροκίνητο refresh.
- */
-let autoRefreshBusy = false;
-
+/* ---------- auto refresh ---------- */
+let autoRefreshBusy=false;
 async function autoRefreshAccount(){
-  if(document.hidden) return;
-  if($("account").classList.contains("hidden")) return;
-  if(autoRefreshBusy) return;
-
-  autoRefreshBusy = true;
-  try{
-    await loadAccount();
-    $("accountError").style.display = "none";
-  }catch(e){
-    // Δεν διακόπτουμε τη χρήση του λογαριασμού για προσωρινό σφάλμα δικτύου.
-    console.warn("APEX automatic account refresh:", e);
-  }finally{
-    autoRefreshBusy = false;
-  }
+  if(document.hidden||$("account").classList.contains("hidden")||autoRefreshBusy||bookingBusy||$("modal").classList.contains("show"))return;
+  autoRefreshBusy=true;
+  try{await loadAccount({silent:true});$("accountError").classList.remove("show");}
+  catch(e){if(e instanceof AuthError)showLogin(e.message);else console.warn("APEX automatic account refresh:",e);}
+  finally{autoRefreshBusy=false;}
 }
-
-// Έλεγχος κάθε 15 δευτερόλεπτα όσο ο πελάτης έχει ανοιχτό τον λογαριασμό.
-setInterval(autoRefreshAccount, 15000);
-
-// Άμεσος συγχρονισμός όταν ο πελάτης επιστρέψει στην καρτέλα.
-document.addEventListener("visibilitychange",()=>{
-  if(!document.hidden) autoRefreshAccount();
-});
-window.addEventListener("focus",autoRefreshAccount);
+setInterval(autoRefreshAccount,20000);
+setInterval(()=>{const c=$("countdown");if(c)c.textContent=untilText(c.dataset.date,c.dataset.time);},30000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)autoRefreshAccount();});
 
 $("loginBtn").onclick=login;
-$("loginPassword").addEventListener("keydown",e=>{if(e.key==="Enter")login()});
-$("loginKey").addEventListener("keydown",e=>{if(e.key==="Enter")login()});
+$("loginPassword").addEventListener("keydown",e=>{if(e.key==="Enter")login();});
+$("loginKey").addEventListener("keydown",e=>{if(e.key==="Enter")$("loginPassword").focus();});
+$("pwToggle").onclick=()=>{const p=$("loginPassword");const show=p.type==="password";p.type=show?"text":"password";$("pwToggle").textContent=show?"Απόκρυψη":"Προβολή";};
 $("logoutBtn").onclick=logout;
-$("refreshBtn").onclick=refresh;
-$("bookingBtn").onclick=()=>{ $("bookingPanel").classList.remove("hidden"); $("bookingPanel").scrollIntoView({behavior:"smooth",block:"start"}); loadClientSlots(); };
+$("refreshBtn").onclick=async()=>{const b=$("refreshBtn");b.disabled=true;await safeLoad();b.disabled=false;toast("Ενημερώθηκε");};
+$("bookingBtn").onclick=()=>{$("bookingPanel").classList.remove("hidden");$("bookingPanel").scrollIntoView({behavior:"smooth",block:"start"});};
 
 (async()=>{
-  try{
-    await loadAccount();
-    $("loginCard").classList.add("hidden");
-    $("account").classList.remove("hidden");
+  try{await loadAccount();showAccount();
+    if(location.hash==="#book")setTimeout(()=>$("bookingBtn").click(),200);
   }catch(e){}
 })();
 </script>
+<script src="/pwa.js" defer></script>
 </body>
 </html>

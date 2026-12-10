@@ -463,7 +463,17 @@ function isSlotInPast(
   );
 }
 
+/* Ώρες που έχουν αφαιρεθεί: Τρίτη & Πέμπτη 22:00-23:00, Σάββατο 14:00-15:00 */
+const BLOCKED_SLOTS = { 2: ["22:00"], 4: ["22:00"], 6: ["14:00"] };
+
+function isBlockedSlot(date, time) {
+  const d = new Date(String(date) + "T12:00:00");
+  if (Number.isNaN(d.getTime())) return false;
+  return (BLOCKED_SLOTS[d.getDay()] || []).includes(String(time).slice(0, 5));
+}
+
 function isWithinBookingCutoff(date, time) {
+  if (isBlockedSlot(date, time)) return true;
   const appointmentMs = premiumAthensLocalToMs(date, time);
   return !Number.isFinite(appointmentMs) || appointmentMs - Date.now() <= 2 * 60 * 60 * 1000;
 }
@@ -553,7 +563,7 @@ function isClosed(
   date,
   time
 ) {
-  return !getTimesForDate(date).includes(time);
+  return !getTimesForDate(date).includes(time) || isBlockedSlot(formatDate(date), time);
 }
 
 
@@ -653,6 +663,8 @@ db.prepare(`
         strftime('%w', date) = '6'
         AND time NOT IN ('10:00', '11:00', '12:00', '13:00')
       )
+      OR (strftime('%w', date) IN ('2','4') AND time = '22:00')
+      OR (strftime('%w', date) = '6' AND time = '14:00')
       OR (
         strftime('%w', date) IN ('1','3','5')
         AND time NOT IN ('10:00','11:00','12:00','13:00','14:00','15:00','20:30','21:30')

@@ -1,1 +1,22 @@
-{"name":"APEX Training Lab","short_name":"APEX","start_url":"/app/","display":"standalone","background_color":"#080808","theme_color":"#0a0a0a","icons":[]}
+{
+  "name": "APEX Training Lab",
+  "short_name": "APEX",
+  "description": "Κρατήσεις, συνδρομή και ραντεβού στο APEX Training Lab.",
+  "id": "/app/",
+  "start_url": "/app/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#030b16",
+  "theme_color": "#030b16",
+  "lang": "el",
+  "icons": [
+    {"src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ],
+  "shortcuts": [
+    {"name": "Νέα κράτηση", "short_name": "Κράτηση", "url": "/app/?source=pwa#book", "icons": [{"src": "/icons/icon-192.png", "sizes": "192x192"}]},
+    {"name": "Κεντρική σελίδα", "url": "/", "icons": [{"src": "/icons/icon-192.png", "sizes": "192x192"}]}
+  ]
+}
