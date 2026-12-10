@@ -350,8 +350,16 @@ function renderChips(){
     <small>${d===today?"Σήμερα":DAYS_S[dow(d)]}</small><b>${Number(d.slice(8))}</b>${counts[d]?`<span class="tag blue" style="margin:2px 0 0;padding:0 7px;font-size:11px">${counts[d]}</span>`:""}</button>`).join("");
   $("dayChips").innerHTML=html;
 }
+// Στον χώρο γίνεται μόνο ένα από τα δύο κάθε ώρα: αν μια υπηρεσία έχει κράτηση,
+// η άλλη υπηρεσία της ίδιας ώρας δεν εμφανίζεται.
+function occupiedService(d,t){
+  const x=state.slots.find(s=>s.date===d&&s.time===t&&(s.bookings?.length||0)>0);
+  return x?x.service:null;
+}
 function filteredSlots(){
   return state.slots.filter(s=>{
+    const occ=occupiedService(s.date,s.time);
+    if(occ&&occ!==s.service)return false;
     if(state.day&&state.day!=="all"&&s.date!==state.day)return false;
     if(state.service&&s.service!==state.service)return false;
     const n=s.bookings?.length||0;
