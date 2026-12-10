@@ -54,7 +54,15 @@ app.use((req, res, next) => {
 app.use(
   express.static(
     path.join(__dirname, "public"),
-    { etag: true, lastModified: true }
+    {
+      etag: true,
+      lastModified: true,
+      setHeaders: (res, filePath) => {
+        if (/\.(html|css|js|webmanifest)$/.test(filePath)) {
+          res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+        }
+      }
+    }
   )
 );
 
