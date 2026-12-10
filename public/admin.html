@@ -108,6 +108,7 @@
         </div>
       </div>
     </div>
+    <div id="recentOut"></div>
     <div id="dayBar"></div>
     <div id="slotsOut"></div>
     <div class="updated" id="updated"></div>
@@ -155,6 +156,16 @@
           <li>Βάλε το key και το email εδώ, πάτα Αποθήκευση και στείλε δοκιμή.</li>
         </ol>
       </details>
+    </div>
+    <div class="card">
+      <h3 style="margin-bottom:6px">Μαύρη λίστα</h3>
+      <p class="muted" style="margin:0 0 14px;font-size:14px">Τα κινητά εδώ δεν μπορούν να κλείσουν ραντεβού ούτε από το site ούτε από την εφαρμογή. Εσύ μπορείς ακόμα να τους κλείσεις ραντεβού από εδώ.</p>
+      <div class="cols cols-3">
+        <label class="field"><span>Κινητό</span><input id="blPhone" type="tel" inputmode="tel" placeholder="69XXXXXXXX"></label>
+        <label class="field"><span>Σημείωση (προαιρετικά)</span><input id="blNote" placeholder="π.χ. δεν ήρθε 3 φορές"></label>
+        <div class="field"><span>&nbsp;</span><button type="button" class="primary" id="blAdd">Μπλοκάρισμα</button></div>
+      </div>
+      <div id="blList" style="margin-top:12px"></div>
     </div>
     <div class="card">
       <h3 style="margin-bottom:6px">Αντίγραφο ασφαλείας</h3>
@@ -309,7 +320,7 @@ async function refreshAll(silent){
   try{
     const [slots,history,summary,closures]=await Promise.all([api("/api/admin/slots"),api("/api/admin/history"),api("/api/admin/summary"),api("/api/admin/closures").catch(()=>[])]);
     state.slots=Array.isArray(slots)?slots:[];state.history=Array.isArray(history)?history:[];state.summary=summary||{};state.closures=Array.isArray(closures)?closures:[];
-    renderStats();renderChips();renderSlots();renderHistory();renderClosures();
+    renderStats();renderChips();renderSlots();renderHistory();renderClosures();loadRecent();loadBlocked();
     if(document.activeElement!==$("clTime"))fillClTimes();
     $("updated").textContent="Τελευταία ενημέρωση "+new Date().toLocaleTimeString("el-GR",{hour:"2-digit",minute:"2-digit"});
   }catch(e){
@@ -403,7 +414,7 @@ function slotCard(s){
   const people=(s.bookings||[]).map(b=>`<div class="person">
       <div class="grow"><b data-cust="${esc(b.name)}" data-phone="${esc(b.phone)}">${esc(b.name)}</b><a href="tel:${esc(digits(b.phone))}">${esc(b.phone)}</a></div>
       <button type="button" class="sm" data-cust="${esc(b.name)}" data-phone="${esc(b.phone)}">Καρτέλα</button>
-      <button type="button" class="sm danger" data-cancel="${Number(b.id)}" data-label="${esc(b.name)} — ${esc(shortDate(s.date))} ${esc(s.time)}">Ακύρωση</button>
+      <button type="button" class="sm danger" data-cancel="${Number(b.id)}" data-when="${esc(s.date)}|${esc(s.time)}" data-label="${esc(b.name)} — ${esc(shortDate(s.date))} ${esc(s.time)}">Ακύρωση</button>
     </div>`).join("");
   return `<div class="slot ${cls}">
     <div class="slot-top">
@@ -466,7 +477,7 @@ async function openCustomer(name,phone){
       </div>
       <div class="card"><h3 style="margin-bottom:6px">Επόμενα ραντεβού</h3>
         ${active.map(a=>`<div class="row"><span><b>${esc(niceDate(a.date))}</b><br><small class="muted">${esc(a.time)} · ${svcShort(a.service)}</small></span>
-          <span><button type="button" class="sm danger" data-cancel="${Number(a.id)}" data-label="${esc(name)} — ${esc(shortDate(a.date))} ${esc(a.time)}">Ακύρωση</button></span></div>`).join("")||`<div class="muted">Κανένα επόμενο ραντεβού.</div>`}
+          <span><button type="button" class="sm danger" data-cancel="${Number(a.id)}" data-when="${esc(a.date)}|${esc(a.time)}" data-label="${esc(name)} — ${esc(shortDate(a.date))} ${esc(a.time)}">Ακύρωση</button></span></div>`).join("")||`<div class="muted">Κανένα επόμενο ραντεβού.</div>`}
       </div>
       <div class="card"><h3 style="margin-bottom:6px">Ιστορικό</h3>
         ${hist.map(h=>`<div class="row"><span><b>${esc(shortDate(h.date))} ${esc(h.time||"")}</b><br><small class="muted">${svcShort(h.service)} · ${esc(fmtUTC(h.created_at))}</small></span>
@@ -479,12 +490,21 @@ async function openCustomer(name,phone){
 }
 
 /* ---------- Ενέργειες ---------- */
-async function cancelBooking(id,label,btn){
+function athensMs(d,t){
+  // ώρα Ελλάδας -> ms (χειμώνας +2, καλοκαίρι +3)
+  const guess=Date.parse(`${d}T${t||"00:00"}:00Z`);
+  const off=n=>{const p=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Athens",hour12:false,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}).formatToParts(new Date(n)).reduce((a,x)=>(a[x.type]=x.value,a),{});return Date.parse(`${p.year}-${p.month}-${p.day}T${p.hour==="24"?"00":p.hour}:${p.minute}:00Z`)-n;};
+  return guess-off(guess);
+}
+async function cancelBooking(id,label,btn,when){
   if(!(await ask(`Να ακυρωθεί το ραντεβού: ${label};`,"Ακύρωση ραντεβού","Ακύρωση")))return;
+  let charge=0;
+  if(when){const [d,t]=when.split("|");const hrs=(athensMs(d,t)-Date.now())/3600000;
+    if(hrs<3)charge=(await ask("Η ακύρωση γίνεται κάτω από 3 ώρες πριν. Να χρεωθεί η προπόνηση στο πακέτο του πελάτη;","Αργή ακύρωση","Ναι, χρέωση"))?1:0;}
   if(btn){btn.disabled=true;btn.textContent="...";}
   try{
-    await api("/api/admin/bookings/"+id,{method:"DELETE"});
-    toast("Το ραντεβού ακυρώθηκε.");
+    await api("/api/admin/bookings/"+id+"?charge="+charge,{method:"DELETE"});
+    toast(charge?"Ακυρώθηκε και χρεώνεται ως αργή ακύρωση.":"Το ραντεβού ακυρώθηκε.");
     await refreshAll(true);
     if($("custModal").classList.contains("show")){const n=$("custName").textContent,p=$("custPhone").textContent;openCustomer(n,p);}
   }catch(e){
@@ -492,6 +512,40 @@ async function cancelBooking(id,label,btn){
     toast(e.message,"err");if(btn){btn.disabled=false;btn.textContent="Ακύρωση";}
   }
 }
+/* ---------- Πέρασαν (σήμερα/χθες): «Δεν ήρθε» ---------- */
+async function loadRecent(){
+  try{
+    const rows=await api("/api/admin/recent-bookings");
+    if(!rows.length){$("recentOut").innerHTML="";return;}
+    const open=$("recentOut").querySelector("details")?.open;
+    $("recentOut").innerHTML=`<details class="card recent"${open?" open":""}><summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px"><b style="font-family:var(--head,inherit);font-size:17px;letter-spacing:.04em">ΠΕΡΑΣΑΝ ΣΗΜΕΡΑ / ΧΘΕΣ</b><span class="muted" style="font-size:13px">${rows.length} ραντεβού · σημείωσε «Δεν ήρθε»</span></summary>
+      <div style="margin-top:10px">${rows.map(r=>`<div class="person" style="margin-top:8px">
+        <div class="grow"><b>${esc(r.name)}</b><span class="muted" style="font-size:13px">${esc(shortDate(r.date))} ${esc(r.time)} · ${svcShort(r.service)}</span></div>
+        ${r.no_show?`<span class="tag err">Δεν ήρθε</span><button type="button" class="sm" data-ns="${Number(r.id)}" data-ns-to="0">Αναίρεση</button>`:`<button type="button" class="sm danger" data-ns="${Number(r.id)}" data-ns-to="1">Δεν ήρθε</button>`}
+      </div>`).join("")}</div></details>`;
+  }catch(e){if(e instanceof AuthError)return onAuthLost();}
+}
+async function setNoShow(id,on){
+  if(on&&!(await ask("Να σημειωθεί ότι δεν ήρθε; Η προπόνηση χρεώνεται στο πακέτο του.","Δεν ήρθε","Δεν ήρθε")))return;
+  try{const r=await api("/api/admin/bookings/"+id+"/noshow",{method:"POST",body:JSON.stringify({on})});toast(r.message);loadRecent();}
+  catch(e){if(e instanceof AuthError)return onAuthLost();toast(e.message,"err");}
+}
+async function loadBlocked(){
+  try{
+    const rows=await api("/api/admin/blocked");
+    $("blList").innerHTML=rows.map(r=>`<div class="row"><span><b>${esc(r.phone||r.phone_key)}</b>${r.note?`<br><small class="muted">${esc(r.note)}</small>`:""}</span><button type="button" class="sm" data-unblock="${esc(r.phone_key)}">Ξεμπλοκάρισμα</button></div>`).join("")||`<div class="muted">Κανένα μπλοκαρισμένο κινητό.</div>`;
+  }catch(e){if(e instanceof AuthError)return onAuthLost();}
+}
+async function addBlocked(){
+  const phone=$("blPhone").value.trim();if(digits(phone).length<10)return toast("Γράψε σωστό κινητό.","err");
+  if(!(await ask(`Να μπλοκαριστεί το ${phone};`,"Μαύρη λίστα","Μπλοκάρισμα")))return;
+  try{const r=await api("/api/admin/blocked",{method:"POST",body:JSON.stringify({phone,note:$("blNote").value.trim()})});toast(r.message);$("blPhone").value="";$("blNote").value="";loadBlocked();}
+  catch(e){if(e instanceof AuthError)return onAuthLost();toast(e.message,"err");}
+}
+document.addEventListener("click",e=>{
+  const ns=e.target.closest("[data-ns]");if(ns){setNoShow(Number(ns.dataset.ns),ns.dataset.nsTo==="1");return;}
+  const ub=e.target.closest("[data-unblock]");if(ub){api("/api/admin/blocked/"+encodeURIComponent(ub.dataset.unblock),{method:"DELETE"}).then(r=>{toast(r.message);loadBlocked();}).catch(err=>toast(err.message,"err"));}
+});
 let bookSlotId=null;
 function openBook(id){
   const s=state.slots.find(x=>x.id===id);if(!s)return;
@@ -640,6 +694,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
   $("clDate").value=athensToday();
   $("clDate").addEventListener("change",fillClTimes);
   $("clAdd").onclick=()=>{const d=$("clDate").value;if(!d)return toast("Διάλεξε ημερομηνία.","err");addClosure(d,$("clTime").value,$("clReason").value.trim()).then(()=>{$("clReason").value="";});};
+  $("blAdd").onclick=addBlocked;
   document.body.addEventListener("click",e=>{
     const cd=e.target.closest("[data-closeday]");
     if(cd){addClosure(cd.dataset.closeday,"","");return;}
@@ -648,7 +703,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
     const uc=e.target.closest("[data-unclose]");
     if(uc){removeClosure(Number(uc.dataset.unclose));return;}
     const cancel=e.target.closest("[data-cancel]");
-    if(cancel){cancelBooking(Number(cancel.dataset.cancel),cancel.dataset.label||"",cancel);return;}
+    if(cancel){cancelBooking(Number(cancel.dataset.cancel),cancel.dataset.label||"",cancel,cancel.dataset.when||"");return;}
     const book=e.target.closest("[data-book]");
     if(book){openBook(Number(book.dataset.book));return;}
     const cust=e.target.closest("[data-cust]");

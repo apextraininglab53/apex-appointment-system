@@ -20,6 +20,10 @@
 .apk-row b{display:block;font-size:14.5px;color:#fff}
 .apk-m{font-size:12.5px;color:#8ea2bb;margin-top:3px;line-height:1.45}
 .apk-b{white-space:nowrap;font-size:12px;font-weight:800;border-radius:999px;padding:5px 10px;flex:none}
+.apk-b.late{background:#3a1520;color:#ffc2cc}.apk-chip.late{background:#3a1520;color:#ffc2cc}
+.apk-ns{font:inherit;font-size:11.5px;font-weight:800;border-radius:999px;padding:5px 10px;margin-top:6px;cursor:pointer;border:1px solid #6b2433;background:transparent;color:#ffc2cc;white-space:nowrap}
+.apk-ns.on{border-color:#16304f;color:#9fb0c6}
+.apk-r{display:flex;flex-direction:column;align-items:flex-end;flex:none}
 .apk-b.ok{background:#0c2a1f;color:#bff3d9}.apk-b.cx{background:#1b2433;color:#9fb0c6}.apk-b.up{background:#10264a;color:#a9c6ff}.apk-b.no{background:#2d2510;color:#ffd27a}
 .apk-empty{padding:12px 0;color:#8ea2bb;font-size:14px}
 .apk-note{font-size:12.5px;color:#8ea2bb;margin:0}
@@ -38,24 +42,26 @@
     return new Intl.DateTimeFormat("el-GR", { timeZone: "Europe/Athens", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
   }
   const who = { site: "από το site", app: "από την εφαρμογή", admin: "από το APEX", client: "από τον πελάτη" };
-  function row(r) {
+  function row(r, opts = {}) {
     const manual = r.source === "MANUAL_ATTENDANCE";
     let badge, cls;
-    if (r.status === "UPCOMING") { badge = "Προσεχές"; cls = "up"; }
+    if (r.status === "NO_SHOW") { badge = r.counted ? "Δεν ήρθε · χρεώθηκε" : "Δεν ήρθε"; cls = "late"; }
+    else if (r.status === "LATE_CANCEL") { badge = r.counted ? "Αργή ακύρωση · χρεώθηκε" : "Αργή ακύρωση"; cls = "late"; }
+    else if (r.status === "UPCOMING") { badge = "Προσεχές"; cls = "up"; }
     else if (r.status === "CANCELLED") { badge = "Ακυρώθηκε"; cls = "cx"; }
     else if (r.counted) { badge = "Χρεώθηκε"; cls = "ok"; }
     else { badge = "Δεν χρεώθηκε"; cls = "no"; }
     const meta = [];
     if (manual) meta.push("Καταχωρήθηκε από το APEX (παρουσία)");
     if (r.booked_at) meta.push(`Κλείστηκε ${stamp(r.booked_at)}${r.booked_by && who[r.booked_by] ? " " + who[r.booked_by] : ""}`);
-    if (r.status === "CANCELLED" && r.cancelled_at) {
+    if ((r.status === "CANCELLED" || r.status === "LATE_CANCEL") && r.cancelled_at) {
       const h = Number(r.cancellation_hours_before);
       const hb = Number.isFinite(h) ? (h >= 1 ? ` (${Math.floor(h)} ώρες πριν)` : h > 0 ? ` (${Math.round(h * 60)} λεπτά πριν)` : " (μετά την ώρα)") : "";
       meta.push(`Ακυρώθηκε ${stamp(r.cancelled_at)}${hb}${r.cancelled_by && who[r.cancelled_by] ? " " + who[r.cancelled_by] : ""}`);
     }
     if (r.charge_removed || r.duplicate_of_manual_attendance_id) meta.push(esc(r.reason || ""));
     if (r.notes) meta.push(esc(r.notes));
-    return `<div class="apk-row"><div><b>${esc(dayLabel(r.date))}${r.time ? " · " + esc(r.time) : ""}</b><div class="apk-m">${esc(r.service || "")}${meta.length ? "<br>" + meta.map(x => x.includes("<") ? x : esc(x)).join("<br>") : ""}</div></div><span class="apk-b ${cls}">${badge}</span></div>`;
+    return `<div class="apk-row"><div><b>${esc(dayLabel(r.date))}${r.time ? " · " + esc(r.time) : ""}</b><div class="apk-m">${esc(r.service || "")}${meta.length ? "<br>" + meta.map(x => x.includes("<") ? x : esc(x)).join("<br>") : ""}</div></div><div class="apk-r"><span class="apk-b ${cls}">${badge}</span>${opts.admin && r.source === "BOOKING" && r.booking_id && (r.status === "NO_SHOW" || r.status === "COMPLETED_BOOKING") ? `<button type="button" class="apk-ns ${r.status === "NO_SHOW" ? "on" : ""}" data-noshow="${esc(r.booking_id)}" data-noshow-to="${r.status === "NO_SHOW" ? 0 : 1}">${r.status === "NO_SHOW" ? "Αναίρεση «Δεν ήρθε»" : "Δεν ήρθε"}</button>` : ""}</div></div>`;
   }
   function payBadge(p, opts) {
     if (!opts.admin) return p.current ? (p.paid ? `<span class="apk-pay paid">ΠΛΗΡΩΜΕΝΟ</span>` : `<span class="apk-pay unpaid">ΕΚΚΡΕΜΕΙ ΠΛΗΡΩΜΗ</span>`) : "";
@@ -80,11 +86,13 @@
     <span class="apk-chip">Υπόλοιπο ${esc(p.remaining)}</span>
     ${c.upcoming ? `<span class="apk-chip up">Προσεχή ${c.upcoming}</span>` : ""}
     ${c.cancelled ? `<span class="apk-chip">Ακυρώσεις ${c.cancelled}</span>` : ""}
+    ${c.no_show ? `<span class="apk-chip late">Δεν ήρθε ${c.no_show}</span>` : ""}
+    ${c.late_cancel ? `<span class="apk-chip late">Αργές ακυρώσεις ${c.late_cancel}</span>` : ""}
     ${c.not_charged ? `<span class="apk-chip no">Χωρίς χρέωση ${c.not_charged}</span>` : ""}
   </span>
   ${p.overridden ? `<span class="apk-note">Ο αριθμός χρεώσεων έχει διορθωθεί από το APEX.</span>` : ""}
 </summary>
-<div class="apk-list">${rows.length ? rows.map(row).join("") : `<div class="apk-empty">Δεν υπάρχουν ραντεβού σε αυτό το πακέτο.</div>`}</div>
+<div class="apk-list">${rows.length ? rows.map(r => row(r, opts)).join("") : `<div class="apk-empty">Δεν υπάρχουν ραντεβού σε αυτό το πακέτο.</div>`}</div>
 </details>`;
     }).join("") + `</div>`;
   };

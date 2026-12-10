@@ -602,6 +602,7 @@ footer{padding:56px 0 40px}
 
       <div class="summary" id="summary" aria-live="polite"><span>Η κράτησή σου</span><b id="summaryText"></b></div>
 
+      <div id="termsMount"></div>
       <button id="submit" class="submit" type="button" disabled>ΚΛΕΙΣΕ ΡΑΝΤΕΒΟΥ</button>
       <p class="booking-note">Οι νέες κρατήσεις κλείνουν 2 ώρες πριν από την προπόνηση. Η ακύρωση από τον λογαριασμό επιτρέπεται έως 3 ώρες πριν. Μετά το όριο, επικοινώνησε με το APEX.</p>
     </div>
@@ -960,17 +961,19 @@ submitEl.addEventListener("click",async()=>{
   if(phone.replace(/\D/g,"").length<10){document.getElementById("phoneField").classList.add("invalid");bad=true;}
   if(bad){showMessage("Συμπλήρωσε σωστά ονοματεπώνυμο και τηλέφωνο (10 ψηφία).","error");(name.length<3?nameEl:phoneEl).focus();return;}
   if(packageLookupPending){clearTimeout(packageLookupTimer);await refreshPackageService();if(!selectedSlot)return;}
+  if(window.apexTerms&&!apexTerms.accepted("acceptTerms")){apexTerms.flag("acceptTerms");showMessage("Για να κλείσεις ραντεβού, διάβασε και αποδέξου τους όρους.","error");return;}
 
   bookingBusy=true;
   submitEl.disabled=true;
   submitEl.innerHTML='<span class="spin"></span> ΓΙΝΕΤΑΙ Η ΚΡΑΤΗΣΗ...';
   try{
-    const response=await fetch("/api/book",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({slot_id:selectedSlot,name,phone})});
+    const response=await fetch("/api/book",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({slot_id:selectedSlot,name,phone,accept_terms:true})});
     const data=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error(data.error||"Η κράτηση δεν ολοκληρώθηκε.");
     const s=data.slot||{};
     const okText="✓ Η κράτηση ολοκληρώθηκε. "+(s.service||serviceEl.value)+", "+longDate(s.date||dateEl.value)+" στις "+(s.time||selectedSlotTime)+".";
     nameEl.value="";phoneEl.value="";lastLookupKey="";
+    if(window.apexTerms)apexTerms.reset("acceptTerms");
     packageServiceType="";packageServiceMissing=false;setServiceOptionsForPackage();
     selectedSlot=null;selectedSlotTime="";
     await loadSlots({silent:true});
@@ -1125,6 +1128,8 @@ document.getElementById("year").textContent=new Date().getFullYear();
   }
 })();
 </script>
+<script src="/apex-terms.js"></script>
+<script>if(window.apexTerms)apexTerms.mount(document.getElementById("termsMount"),"acceptTerms");</script>
 <script src="/pwa.js" defer></script>
 </body>
 </html>

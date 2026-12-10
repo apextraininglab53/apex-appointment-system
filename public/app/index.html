@@ -170,7 +170,8 @@ details.rules[open] summary:after{transform:rotate(45deg)}
 /* modal + toast */
 .modal{position:fixed;inset:0;z-index:90;background:rgba(1,5,11,.72);display:flex;align-items:flex-end;justify-content:center;padding:16px;opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}
 .modal.show{opacity:1;visibility:visible}
-.sheet{width:100%;max-width:460px;background:var(--panel);border-radius:24px;padding:24px;padding-bottom:calc(24px + env(safe-area-inset-bottom));transform:translateY(30px);transition:transform .35s var(--ease);box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.sheet{width:100%;max-width:460px;background:var(--panel);border-radius:24px;padding:24px;padding-bottom:calc(24px + env(safe-area-inset-bottom));transform:translateY(30px);transition:transform .35s var(--ease);box-shadow:0 30px 80px rgba(0,0,0,.5);max-height:92vh;overflow-y:auto}
+#modalYes:disabled{opacity:.45;cursor:not-allowed}
 .modal.show .sheet{transform:none}
 .sheet h3{font-family:var(--head);font-weight:800;font-size:32px;text-transform:uppercase;line-height:1}
 .sheet p{color:var(--soft);margin-top:10px;font-size:16px}
@@ -188,6 +189,7 @@ details.rules[open] summary:after{transform:rotate(45deg)}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 </style>
 <script src="/apex-packages.js"></script>
+<script src="/apex-terms.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -309,6 +311,7 @@ details.rules[open] summary:after{transform:rotate(45deg)}
     <h3 id="modalTitle"></h3>
     <div class="big" id="modalBig"></div>
     <p id="modalText"></p>
+    <div id="modalExtra"></div>
     <div class="acts">
       <button class="btn btn-dark" id="modalNo" type="button">Πίσω</button>
       <button class="btn btn-blue" id="modalYes" type="button">Επιβεβαίωση</button>
@@ -372,10 +375,12 @@ function untilText(date,time){
 /* ---------- UI helpers ---------- */
 let toastT=null;
 function toast(t,err=false){const el=$("toast");el.textContent=t;el.classList.toggle("err",err);el.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove("show"),3400);}
-function confirmBox(title,big,text,yesLabel="Επιβεβαίωση",danger=false){
+function confirmBox(title,big,text,yesLabel="Επιβεβαίωση",danger=false,withTerms=false){
   return new Promise(res=>{
     const m=$("modal");$("modalTitle").textContent=title;$("modalBig").textContent=big||"";$("modalText").textContent=text||"";
     const yes=$("modalYes"),no=$("modalNo");yes.textContent=yesLabel;
+    $("modalExtra").innerHTML="";yes.disabled=false;
+    if(withTerms&&window.apexTerms){const c=apexTerms.mount($("modalExtra"),"appTerms");yes.disabled=true;c.addEventListener("change",()=>{yes.disabled=!c.checked;});}
     yes.style.background=danger?"#c43c4c":"";
     const done=v=>{m.classList.remove("show");yes.onclick=no.onclick=m.onclick=null;document.removeEventListener("keydown",key);res(v);};
     const key=e=>{if(e.key==="Escape")done(false);};
@@ -574,12 +579,12 @@ async function bookClientSlot(slotId,time){
   if(!slotId||bookingBusy)return;
   const msg=$("bookingMessage");
   const date=$("bookingDate").value,service=$("bookingService").value;
-  const ok=await confirmBox("Επιβεβαίωση κράτησης",time||"",`${prettyDate(date)} · ${service}`,"Κλείσε το");
+  const ok=await confirmBox("Επιβεβαίωση κράτησης",time||"",`${prettyDate(date)} · ${service}`,"Κλείσε το",false,true);
   if(!ok)return;
   bookingBusy=true;
   $("slotList").querySelectorAll("button").forEach(b=>b.disabled=true);
   try{
-    const result=await api("/api/premium/booking/book",{method:"POST",body:JSON.stringify({slot_id:slotId})});
+    const result=await api("/api/premium/booking/book",{method:"POST",body:JSON.stringify({slot_id:slotId,accept_terms:true})});
     msg.textContent=result.message||"Το ραντεβού καταχωρήθηκε επιτυχώς.";
     msg.className="booking-message ok";
     toast("Το ραντεβού κλείστηκε");

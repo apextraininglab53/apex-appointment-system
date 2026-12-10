@@ -693,6 +693,22 @@ async function openClient(id) {
         ` : "Δεν υπάρχει ενεργή συνδρομή."}
       </div>
 
+      ${(() => {
+        const all = (d.packages || []).flatMap(p => p.rows || []);
+        const ns = all.filter(r => r.status === "NO_SHOW").length, lc = all.filter(r => r.status === "LATE_CANCEL").length;
+        return `<div class="card">
+        <h3>ΣΥΝΕΠΕΙΑ</h3>
+        <div class="sub-grid">
+          <div class="sub-box ${ns ? "low" : ""}"><small>Δεν ήρθε</small><b>${ns}</b></div>
+          <div class="sub-box ${lc ? "low" : ""}"><small>Αργές ακυρώσεις</small><b>${lc}</b></div>
+        </div>
+        <p class="muted" style="margin:10px 0">Το «Δεν ήρθε» το σημειώνεις στο «ΡΑΝΤΕΒΟΥ ΑΝΑ ΠΑΚΕΤΟ» ή στο πρόγραμμα κρατήσεων. Η μαύρη λίστα εμποδίζει κάθε online κράτηση από αυτό το κινητό.</p>
+        ${d.blocked
+          ? `<div class="pay-box unpaid" style="margin:0"><div><b>ΜΠΛΟΚΑΡΙΣΜΕΝΟ</b><small>Δεν μπορεί να κλείσει ραντεβού online.</small></div><button type="button" id="blockBtn" data-block-to="0">Ξεμπλοκάρισμα</button></div>`
+          : `<button type="button" class="danger" id="blockBtn" data-block-to="1">ΜΠΛΟΚΑΡΙΣΜΑ ΚΙΝΗΤΟΥ</button>`}
+      </div>`;
+      })()}
+
       <div class="card">
         <h3>ΠΡΟΣΘΗΚΗ ΕΠΙΣΚΕΨΗΣ ΧΩΡΙΣ BOOKING</h3>
         <p class="muted">Για όταν ο πελάτης ήρθε χωρίς ραντεβού. Η ημερομηνία είναι υποχρεωτική και η παρουσία μετράει ως χρησιμοποιημένη συνεδρία.</p>
@@ -850,6 +866,25 @@ async function openClient(id) {
     if ($("saveServiceTypeBtn")) $("saveServiceTypeBtn").onclick = () => saveServiceType(id);
     $("addAttendanceBtn").onclick = () => addManualAttendance(id);
     $("renewBtn").onclick = () => renew(id);
+    $("blockBtn").onclick = async () => {
+      const on = $("blockBtn").dataset.blockTo === "1";
+      if (on && !(await ask(`Να μπλοκαριστεί το ${d.client.phone}; Δεν θα μπορεί να κλείσει ραντεβού online.`, "Μαύρη λίστα", "Μπλοκάρισμα"))) return;
+      try {
+        const r = on
+          ? await api("/api/admin/blocked", {method:"POST", body:JSON.stringify({phone:d.client.phone, note:d.client.name})})
+          : await api("/api/admin/blocked/" + encodeURIComponent(String(d.client.phone || "").replace(/\D/g, "")), {method:"DELETE"});
+        showOk(r.message); await openClient(id);
+      } catch(e) { showError(e.message); }
+    };
+    $("detail").querySelectorAll("[data-noshow]").forEach(btn => btn.addEventListener("click", async e => {
+      e.preventDefault(); e.stopPropagation();
+      const on = btn.dataset.noshowTo === "1";
+      if (on && !(await ask("Να σημειωθεί ότι δεν ήρθε; Η προπόνηση χρεώνεται.", "Δεν ήρθε", "Δεν ήρθε"))) return;
+      try {
+        const r = await api("/api/admin/bookings/" + btn.dataset.noshow + "/noshow", {method:"POST", body:JSON.stringify({on})});
+        showOk(r.message); await refresh(); await openClient(id);
+      } catch(err) { showError(err.message); }
+    }));
     $("renewPaidAt").value = localToday();
     $("renewPaid").onchange = () => { $("renewPayFields").style.display = $("renewPaid").checked ? "" : "none"; };
     $("detail").querySelectorAll("[data-pay-sid]").forEach(btn => btn.addEventListener("click", e => {

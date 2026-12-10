@@ -1196,6 +1196,13 @@ app.post(
     const member = !isAdminBooking ? premiumFindClientByPhone(phone) : null;
     const memberPackage = member ? premiumPackageServiceForPhone(phone) : {hasSubscription:false,serviceType:null};
     if (!isAdminBooking) {
+      if (!apexTermsAccepted(req.body)) return res.status(400).json({error: APEX_TERMS_MSG, reason: "TERMS"});
+      if (apexIsBlocked(phone)) return res.status(403).json({error: APEX_BLOCKED_MSG, reason: "BLOCKED"});
+      if (apexOpenBookingsForPhone(phone) >= APEX_MAX_OPEN_BOOKINGS) return res.status(409).json({error: APEX_MAX_MSG, reason: "MAX_OPEN"});
+      const memberActive = member ? premiumState(member.id).active : false;
+      if (!memberActive && !(member && premiumSubscription(member.id)) && apexTrialUsed(phone)) {
+        return res.status(409).json({error: APEX_TRIAL_MSG, reason: "TRIAL_USED"});
+      }
       if (member) {
         const state = premiumState(member.id);
         const latestSubscription = db.prepare(`
@@ -1398,6 +1405,7 @@ app.post(
               slot.service
             );
             premiumSetHistoryActor(isAdminBooking ? 'admin' : 'site');
+            if (!isAdminBooking) apexSaveTerms(result.lastInsertRowid, phone);
 
 
           return {
@@ -1834,6 +1842,12 @@ app.delete(
             booking.service
           );
           premiumSetHistoryActor('admin');
+          {
+            const hrs = (premiumAthensLocalToMs(booking.date, booking.time) - Date.now()) / 3600000;
+            const wantCharge = String(req.query.charge ?? req.body?.charge ?? "") === "1";
+            if (hrs < 3) db.prepare("UPDATE booking_history SET late_charge=? WHERE id=(SELECT MAX(id) FROM booking_history)").run(wantCharge ? 1 : 0);
+          }
+          db.prepare("DELETE FROM booking_noshow WHERE booking_id=?").run(id);
 
 
         db
@@ -1855,7 +1869,7 @@ app.delete(
       ok: true,
 
       message:
-        "Η κράτηση ακυρώθηκε και αποθηκεύτηκε στο ιστορικό."
+        String(req.query.charge ?? "") === "1" ? "Η κράτηση ακυρώθηκε και χρεώνεται ως αργή ακύρωση." : "Η κράτηση ακυρώθηκε και αποθηκεύτηκε στο ιστορικό."
 
     });
 
@@ -2351,6 +2365,116 @@ db.exec(`
 function premiumSetHistoryActor(actor) {
   try { db.prepare("UPDATE booking_history SET actor=? WHERE id=(SELECT MAX(id) FROM booking_history)").run(String(actor || "")); } catch (e) {}
 }
+/* =========================================================
+   ΠΡΟΣΤΑΣΙΑ: όροι, μαύρη λίστα, «Δεν ήρθε», αργή ακύρωση,
+   όριο ανοιχτών ραντεβού, μία δοκιμαστική ανά κινητό.
+========================================================= */
+const APEX_TERMS_VERSION = "2026-12b";
+const APEX_TERMS = [
+  "Ακύρωση έως 3 ώρες πριν από την προπόνηση. Αργότερη ακύρωση ή μη εμφάνιση χρεώνεται ως κανονική προπόνηση.",
+  "Προσέλευση το αργότερο 5 λεπτά πριν από την ώρα του ραντεβού.",
+  "Σε περίπτωση καθυστέρησης, το ραντεβού μεταφέρεται σε άλλη ελεύθερη ώρα της ίδιας ημέρας, εφόσον είναι εφικτό. Αν δεν είναι, το ραντεβού χάνεται και χρεώνεται.",
+  "Τα ραντεβού τελειώνουν αυστηρά στην προκαθορισμένη ώρα, ακόμα κι αν υπάρξει καθυστέρηση.",
+  "Διατηρούμε τον χώρο καθαρό: ό,τι χρησιμοποιείται επιστρέφεται στη θέση του και καθαρίζεται μετά τη χρήση."
+];
+const APEX_MAX_OPEN_BOOKINGS = 3;
+db.exec(`
+  CREATE TABLE IF NOT EXISTS booking_noshow (
+    booking_id INTEGER PRIMARY KEY,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+  CREATE TABLE IF NOT EXISTS blocked_phones (
+    phone_key TEXT PRIMARY KEY,
+    phone TEXT,
+    note TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+  CREATE TABLE IF NOT EXISTS booking_terms (
+    booking_id INTEGER PRIMARY KEY,
+    phone TEXT,
+    version TEXT,
+    accepted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+`);
+try {
+  const hc = db.prepare("PRAGMA table_info(booking_history)").all().map(c => c.name);
+  if (!hc.includes("late_charge")) db.exec("ALTER TABLE booking_history ADD COLUMN late_charge INTEGER");
+} catch (e) {}
+
+function apexIsBlocked(phone) {
+  const k = normalizePhone(phone);
+  return !!(k && db.prepare("SELECT 1 FROM blocked_phones WHERE phone_key=?").get(k));
+}
+function apexOpenBookingsForPhone(phone) {
+  const k = normalizePhone(phone);
+  const now = Date.now();
+  return db.prepare(`
+    SELECT b.phone, s.date, s.time FROM bookings b JOIN slots s ON s.id=b.slot_id WHERE s.date >= ?
+  `).all(premiumTodayString()).filter(b => normalizePhone(b.phone) === k && premiumAthensLocalToMs(b.date, b.time) > now).length;
+}
+// Δοκιμαστική έχει χρησιμοποιηθεί αν υπάρχει κράτηση που δεν ακυρώθηκε.
+function apexTrialUsed(phone) {
+  const k = normalizePhone(phone);
+  const rows = db.prepare("SELECT booking_id, phone, action FROM booking_history WHERE action IN ('BOOKED','CANCELLED')").all()
+    .filter(r => normalizePhone(r.phone) === k);
+  const cancelled = new Set(rows.filter(r => r.action === "CANCELLED").map(r => Number(r.booking_id)));
+  return rows.some(r => r.action === "BOOKED" && !cancelled.has(Number(r.booking_id)));
+}
+function apexTermsAccepted(body) {
+  const v = body?.accept_terms;
+  return v === true || v === 1 || v === "1" || v === "true";
+}
+function apexSaveTerms(bookingId, phone) {
+  try { db.prepare("INSERT OR REPLACE INTO booking_terms(booking_id,phone,version) VALUES(?,?,?)").run(Number(bookingId), String(phone || ""), APEX_TERMS_VERSION); } catch (e) {}
+}
+const APEX_BLOCKED_MSG = "Δεν είναι δυνατή η online κράτηση. Επικοινώνησε με το APEX στο 694 382 0715.";
+const APEX_MAX_MSG = `Μπορείς να έχεις έως ${APEX_MAX_OPEN_BOOKINGS} ανοιχτά ραντεβού. Όταν ολοκληρωθεί ή ακυρωθεί κάποιο, μπορείς να κλείσεις νέο.`;
+const APEX_TRIAL_MSG = "Έχεις ήδη κάνει τη δοκιμαστική σου προπόνηση. Για νέα κράτηση χρειάζεται ενεργό πακέτο. Κάλεσε στο 694 382 0715.";
+const APEX_TERMS_MSG = "Για να κλείσεις ραντεβού πρέπει να αποδεχτείς τους όρους.";
+
+app.get("/api/terms", (req, res) => res.json({version: APEX_TERMS_VERSION, terms: APEX_TERMS}));
+
+// Μαύρη λίστα
+app.get("/api/admin/blocked", admin, (req, res) => {
+  res.json(db.prepare("SELECT * FROM blocked_phones ORDER BY created_at DESC").all());
+});
+app.post("/api/admin/blocked", admin, (req, res) => {
+  const phone = String(req.body?.phone || "").trim();
+  const k = normalizePhone(phone);
+  if (!k || k.length < 10) return res.status(400).json({error:"Γράψε σωστό κινητό."});
+  db.prepare("INSERT OR REPLACE INTO blocked_phones(phone_key,phone,note) VALUES(?,?,?)").run(k, phone, String(req.body?.note || "").slice(0, 200));
+  res.json({ok:true, message:"Το κινητό μπλοκαρίστηκε."});
+});
+app.delete("/api/admin/blocked/:key", admin, (req, res) => {
+  db.prepare("DELETE FROM blocked_phones WHERE phone_key=?").run(normalizePhone(req.params.key) || String(req.params.key));
+  res.json({ok:true, message:"Το κινητό ξεμπλοκαρίστηκε."});
+});
+
+// «Δεν ήρθε»
+app.post("/api/admin/bookings/:id/noshow", admin, (req, res) => {
+  const id = Number(req.params.id);
+  const b = db.prepare("SELECT b.id, s.date, s.time FROM bookings b JOIN slots s ON s.id=b.slot_id WHERE b.id=?").get(id);
+  if (!b) return res.status(404).json({error:"Η κράτηση δεν βρέθηκε."});
+  if (premiumAthensLocalToMs(b.date, b.time) > Date.now()) return res.status(409).json({error:"Το «Δεν ήρθε» μπαίνει μόνο αφού περάσει η ώρα του ραντεβού."});
+  const on = !(req.body?.on === false || req.body?.on === 0 || req.body?.on === "0");
+  if (on) db.prepare("INSERT OR IGNORE INTO booking_noshow(booking_id) VALUES(?)").run(id);
+  else db.prepare("DELETE FROM booking_noshow WHERE booking_id=?").run(id);
+  res.json({ok:true, message: on ? "Σημειώθηκε «Δεν ήρθε». Η προπόνηση χρεώνεται." : "Αφαιρέθηκε το «Δεν ήρθε»."});
+});
+
+// Ραντεβού που πέρασαν (σήμερα και χθες) για γρήγορο «Δεν ήρθε»
+app.get("/api/admin/recent-bookings", admin, (req, res) => {
+  const today = premiumTodayString();
+  const y = new Date(Date.parse(today + "T00:00:00Z") - 864e5).toISOString().slice(0, 10);
+  const now = Date.now();
+  const rows = db.prepare(`
+    SELECT b.id, b.name, b.phone, s.date, s.time, s.service, (n.booking_id IS NOT NULL) AS no_show
+    FROM bookings b JOIN slots s ON s.id=b.slot_id LEFT JOIN booking_noshow n ON n.booking_id=b.id
+    WHERE s.date BETWEEN ? AND ? ORDER BY s.date DESC, s.time DESC
+  `).all(y, today).filter(r => premiumAthensLocalToMs(r.date, r.time) <= now);
+  res.json(rows.map(r => ({...r, no_show: !!r.no_show})));
+});
+
 function premiumEnsureColumn(table, column, definition) {
   const columns = db.prepare(`PRAGMA table_info(${table})`).all();
   if (!columns.some(c => c.name === column)) {
@@ -2672,6 +2796,7 @@ function premiumBookingUsage(client, subscription, endOverride) {
       time,
       service,
       actor,
+      late_charge,
       created_at AS cancelled_at
     FROM booking_history
     WHERE action = 'CANCELLED'
@@ -2691,8 +2816,26 @@ function premiumBookingUsage(client, subscription, endOverride) {
 
   const result = [];
 
+  const noShowIds = new Set(db.prepare("SELECT booking_id FROM booking_noshow").all().map(r => Number(r.booking_id)));
   for (const b of active) {
     const appointmentMs = premiumAthensLocalToMs(b.date, b.time);
+    if (appointmentMs <= now && noShowIds.has(Number(b.booking_id))) {
+      const excluded = excludedBookingIds.has(Number(b.booking_id));
+      result.push({
+        source: "BOOKING",
+        booking_id: b.booking_id,
+        date: b.date,
+        time: b.time,
+        service: b.service,
+        booked_at: b.created_at, booked_by: premiumBookedBy(b.booking_id),
+        status: "NO_SHOW",
+        no_show: true,
+        counted: !excluded,
+        charge_removed: excluded,
+        reason: excluded ? "Δεν ήρθε — η χρέωση αφαιρέθηκε από τον Admin." : "Δεν ήρθε — χρεώνεται."
+      });
+      continue;
+    }
     if (appointmentMs <= now) {
       const excluded = excludedBookingIds.has(Number(b.booking_id));
       result.push({
@@ -2737,10 +2880,11 @@ function premiumBookingUsage(client, subscription, endOverride) {
       service: c.service,
       cancelled_at: c.cancelled_at, cancelled_by: c.actor || null,
       booked_at: premiumBookedAt(c.booking_id), booked_by: premiumBookedBy(c.booking_id),
-      status: "CANCELLED",
-      counted: false,
+      status: Number(c.late_charge) === 1 ? "LATE_CANCEL" : "CANCELLED",
+      counted: Number(c.late_charge) === 1 && !excludedBookingIds.has(Number(c.booking_id)),
+      late_cancel: Number(c.late_charge) === 1,
       cancellation_hours_before: Number.isFinite(hoursBefore) ? Number(hoursBefore.toFixed(2)) : null,
-      reason: "Το ραντεβού ακυρώθηκε — δεν χρεώνεται."
+      reason: Number(c.late_charge) === 1 ? "Αργή ακύρωση (κάτω από 3 ώρες) — χρεώνεται." : "Το ραντεβού ακυρώθηκε — δεν χρεώνεται."
     });
   }
 
@@ -2965,6 +3109,8 @@ function premiumPackagesHistory(clientId) {
       counts: {
         charged: u.rows.filter(r => r.counted).length,
         cancelled: u.rows.filter(r => r.status === "CANCELLED").length,
+        no_show: u.rows.filter(r => r.status === "NO_SHOW").length,
+        late_cancel: u.rows.filter(r => r.status === "LATE_CANCEL").length,
         upcoming: u.rows.filter(r => r.status === "UPCOMING").length,
         not_charged: u.rows.filter(r => !r.counted && r.status !== "CANCELLED" && r.status !== "UPCOMING").length
       },
@@ -3490,6 +3636,9 @@ app.post("/api/premium/booking/book", premiumActiveClientAuth, (req, res) => {
   if (!slotId) {
     return res.status(400).json({error:"Διάλεξε ημέρα και ώρα."});
   }
+  if (!apexTermsAccepted(req.body)) return res.status(400).json({error: APEX_TERMS_MSG, reason: "TERMS"});
+  if (apexIsBlocked(client.phone)) return res.status(403).json({error: APEX_BLOCKED_MSG, reason: "BLOCKED"});
+  if (apexOpenBookingsForPhone(client.phone) >= APEX_MAX_OPEN_BOOKINGS) return res.status(409).json({error: APEX_MAX_MSG, reason: "MAX_OPEN"});
 
   try {
     const transaction = db.transaction(() => {
@@ -3517,8 +3666,8 @@ app.post("/api/premium/booking/book", premiumActiveClientAuth, (req, res) => {
         }
       } else {
         const todayTrials = premiumTrialBookingsToday(client.phone);
-        if (premiumHasAnyBooking(client.phone)) {
-          throw new Error("Έχεις ήδη χρησιμοποιήσει τη δοκιμαστική σου προπόνηση. Για νέα κράτηση απαιτείται ενεργή συνδρομή.");
+        if (apexTrialUsed(client.phone)) {
+          throw new Error(APEX_TRIAL_MSG);
         }
         if (todayTrials >= 4) {
           throw new Error("Οι 4 διαθέσιμες δοκιμαστικές προπονήσεις για σήμερα έχουν ήδη συμπληρωθεί.");
@@ -3571,6 +3720,7 @@ app.post("/api/premium/booking/book", premiumActiveClientAuth, (req, res) => {
         slot.service
       );
       premiumSetHistoryActor('app');
+      apexSaveTerms(result.lastInsertRowid, client.phone);
 
       return {
         booking_id: result.lastInsertRowid,
@@ -3815,6 +3965,7 @@ app.get("/api/premium/admin/clients/:id", premiumAdmin, (req, res) => {
     subscription_history: history,
     booking_history: usage.rows,
     packages: premiumPackagesHistory(id),
+    blocked: apexIsBlocked(client.phone),
     program: program || null,
     workouts
   });
