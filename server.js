@@ -43,9 +43,18 @@ app.use(session({
   }
 }));
 
+// Σελίδες HTML, CSS, JS: πάντα η τελευταία έκδοση στο κινητό (όχι παλιά από cache).
+app.use((req, res, next) => {
+  if (req.method === "GET" && (/\.(html|css|js|webmanifest)$/.test(req.path) || !path.extname(req.path))) {
+    res.set("Cache-Control", "no-cache, no-store, must-revalidate");
+  }
+  next();
+});
+
 app.use(
   express.static(
-    path.join(__dirname, "public")
+    path.join(__dirname, "public"),
+    { etag: true, lastModified: true }
   )
 );
 
