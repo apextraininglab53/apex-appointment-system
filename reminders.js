@@ -8,7 +8,7 @@ const crypto = require("crypto");
 let webpush = null;
 try { webpush = require("web-push"); } catch (e) { console.warn("web-push δεν βρέθηκε, οι ειδοποιήσεις κινητού είναι ανενεργές."); }
 
-module.exports = function setupReminders({ app, db, admin, premiumClientAuth, normalizePhone, athensLocalToMs }) {
+module.exports = function setupReminders({ app, db, admin, premiumClientAuth, normalizePhone, athensLocalToMs, premiumState }) {
   const SITE = process.env.PUBLIC_URL || "https://www.apextraininglab.org";
   const REMIND_BEFORE_H = 24;      // πότε στέλνεται η υπενθύμιση
   const MIN_LEAD_H = 1;            // όχι αν απομένει λιγότερο από 1 ώρα
@@ -29,6 +29,12 @@ module.exports = function setupReminders({ app, db, admin, premiumClientAuth, no
       email TEXT,
       email_off INTEGER NOT NULL DEFAULT 0,
       updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE IF NOT EXISTS sub_alert_log (
+      subscription_id INTEGER NOT NULL,
+      kind TEXT NOT NULL,
+      sent_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (subscription_id, kind)
     );
     CREATE TABLE IF NOT EXISTS reminder_log (
       booking_id INTEGER NOT NULL,
@@ -219,6 +225,81 @@ APEX Training Lab · Λεωφόρος Ικάρου 97, Ηράκλειο · 694 3
   setTimeout(runReminders, 20000).unref();
   setInterval(runReminders, 5 * 60 * 1000).unref();
 
+
+  /* ---------- ειδοποιήσεις συνδρομής (λήξη / 1 προπόνηση) ---------- */
+  const ADMIN_KEY = "admin";
+  const fmtDM = d => { const [y, m, dd] = String(d).split("-").map(Number); return `${dd}/${m}`; };
+  const daysBetween = (a, b) => Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / 864e5);
+  const subLogged = db.prepare("SELECT 1 FROM sub_alert_log WHERE subscription_id=? AND kind=?");
+  const subLog = db.prepare("INSERT OR IGNORE INTO sub_alert_log(subscription_id,kind) VALUES(?,?)");
+
+  function subAlertFor(state, today) {
+    const sub = state.subscription;
+    if (!sub) return null;
+    const left = daysBetween(today, sub.end_date);
+    if (left < -3) return null;                       // παλιές συνδρομές: καμία ειδοποίηση
+    if (state.reason === "EXPIRED") return { kind: "expired", sub, left };
+    if (state.reason === "DISABLED" || state.reason === "NOT_STARTED") return null;
+    if (state.reason === "SESSIONS_EXHAUSTED" || state.remaining <= 0) return { kind: "sessions0", sub, left };
+    if (state.remaining === 1) return { kind: "sessions1", sub, left };
+    if (left >= 0 && left <= 3) return { kind: "expiring", sub, left };
+    return null;
+  }
+  function subTexts(a, name) {
+    const when = a.left === 0 ? "σήμερα" : a.left === 1 ? "αύριο" : `σε ${a.left} μέρες`;
+    const end = fmtDM(a.sub.end_date);
+    const m = {
+      sessions1: { t: "Σου έμεινε 1 προπόνηση", b: "Σου έμεινε 1 προπόνηση στο πακέτο σου. Μίλα μας για ανανέωση.", a: `${name}: έμεινε 1 προπόνηση` },
+      sessions0: { t: "Ολοκλήρωσες το πακέτο σου", b: "Ολοκλήρωσες όλες τις προπονήσεις του πακέτου σου. Μίλα μας για ανανέωση.", a: `${name}: τελείωσαν οι προπονήσεις` },
+      expiring:  { t: "Η συνδρομή σου λήγει " + when, b: `Η συνδρομή σου λήγει ${when} (${end}). Μίλα μας για ανανέωση.`, a: `${name}: η συνδρομή λήγει ${when} (${end})` },
+      expired:   { t: "Η συνδρομή σου έληξε", b: `Η συνδρομή σου έληξε στις ${end}. Μίλα μας για ανανέωση για να συνεχίσεις τις κρατήσεις.`, a: `${name}: η συνδρομή έληξε (${end})` }
+    }[a.kind];
+    return m;
+  }
+  const adminEmail = () => process.env.ADMIN_EMAIL || getSetting("admin_email");
+
+  let subRunning = false;
+  async function runSubscriptionAlerts(force) {
+    if (subRunning || typeof premiumState !== "function") return;
+    const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Athens", hour: "2-digit", hour12: false }).format(new Date()));
+    if (!force && (hour < 9 || hour >= 21)) return;    // όχι μηνύματα τη νύχτα
+    subRunning = true;
+    try {
+      const today = athensDateStr(Date.now());
+      const clients = db.prepare("SELECT id,name,phone FROM premium_clients WHERE deleted=0").all();
+      for (const c of clients) {
+        let st; try { st = premiumState(c.id); } catch (e) { continue; }
+        const a = subAlertFor(st, today);
+        if (!a || subLogged.get(a.sub.id, a.kind)) continue;
+        // μην ξαναστείλεις «1 προπόνηση» αν έχει ήδη σταλεί «τελείωσαν»
+        if (a.kind === "sessions1" && subLogged.get(a.sub.id, "sessions0")) { subLog.run(a.sub.id, a.kind); continue; }
+        subLog.run(a.sub.id, a.kind);
+        const t = subTexts(a, c.name);
+        const pk = normalizePhone(c.phone);
+        await sendPush(pk, { title: t.t, body: t.b, url: "/app/", tag: `apex-sub-${a.sub.id}` });
+        if (emailReady()) {
+          const email = contactEmail(pk);
+          if (email) {
+            try {
+              await sendEmail(email, c.name, t.t + " · APEX", emailHtml({ title: t.t, lines: [esc(t.b), "Τηλέφωνο: 694 382 0715 · 2811 815 465"], name: c.name, unsubUrl: unsubUrl(pk) }), t.b);
+            } catch (e) { console.error("Sub email error:", e.message); }
+          }
+        }
+        // ειδοποίηση και στον διαχειριστή
+        await sendPush(ADMIN_KEY, { title: "APEX · Συνδρομή", body: t.a, url: "/admin-premium.html", tag: `apex-adm-${a.sub.id}-${a.kind}` });
+        const ae = adminEmail();
+        if (emailReady() && ae) {
+          try { await sendEmail(ae, "", t.a, emailHtml({ title: "Ειδοποίηση συνδρομής", lines: [esc(t.a), `Τηλέφωνο: ${esc(c.phone)}`], name: "", unsubUrl: SITE + "/admin-premium.html" }), t.a); }
+          catch (e) { console.error("Admin email error:", e.message); }
+        }
+      }
+    } catch (e) {
+      console.error("Subscription alerts error:", e.message);
+    } finally { subRunning = false; }
+  }
+  setTimeout(() => runSubscriptionAlerts(false), 40000).unref();
+  setInterval(() => runSubscriptionAlerts(false), 15 * 60 * 1000).unref();
+
   /* ---------- βοηθητικά εγγραφής ---------- */
   function saveSubscription(pk, sub) {
     if (!sub || typeof sub.endpoint !== "string" || !/^https:\/\//.test(sub.endpoint) || !sub.keys?.p256dh || !sub.keys?.auth) return false;
@@ -296,7 +377,10 @@ APEX Training Lab · Λεωφόρος Ικάρου 97, Ηράκλειο · 694 3
       devices: db.prepare("SELECT COUNT(*) n FROM push_subscriptions").get().n,
       people: db.prepare("SELECT COUNT(DISTINCT phone_key) n FROM push_subscriptions").get().n,
       emails: db.prepare("SELECT COUNT(*) n FROM reminder_contacts WHERE email IS NOT NULL AND email_off=0").get().n,
-      sent7: db.prepare("SELECT channel, COUNT(*) n FROM reminder_log WHERE sent_at >= datetime('now','-7 days') GROUP BY channel").all()
+      sent7: db.prepare("SELECT channel, COUNT(*) n FROM reminder_log WHERE sent_at >= datetime('now','-7 days') GROUP BY channel").all(),
+      adminEmail: adminEmail() || "",
+      adminDevices: db.prepare("SELECT COUNT(*) n FROM push_subscriptions WHERE phone_key=?").get(ADMIN_KEY).n,
+      subAlerts7: db.prepare("SELECT COUNT(*) n FROM sub_alert_log WHERE sent_at >= datetime('now','-7 days')").get().n
     });
   });
   app.post("/api/admin/reminders/settings", admin, (req, res) => {
@@ -305,6 +389,8 @@ APEX Training Lab · Λεωφόρος Ικάρου 97, Ηράκλειο · 694 3
     if (from && !validEmail(from)) return res.status(400).json({ error: "Το email αποστολέα δεν είναι σωστό." });
     if (key) setSetting("brevo_api_key", key.slice(0, 300));
     if (from) setSetting("mail_from", from);
+    const ae = req.body?.admin_email;
+    if (typeof ae === "string") { if (ae.trim() && !validEmail(ae)) return res.status(400).json({ error: "Το email σου δεν είναι σωστό." }); setSetting("admin_email", ae.trim()); }
     if (req.body?.clear) { setSetting("brevo_api_key", ""); }
     res.json({ ok: true, email: emailReady() });
   });
@@ -316,7 +402,15 @@ APEX Training Lab · Λεωφόρος Ικάρου 97, Ηράκλειο · 694 3
       res.json({ ok: true });
     } catch (e) { res.status(400).json({ error: e.message }); }
   });
-  app.post("/api/admin/reminders/run", admin, async (req, res) => { await runReminders(); res.json({ ok: true }); });
+  app.post("/api/admin/reminders/run", admin, async (req, res) => { await runReminders(); await runSubscriptionAlerts(true); res.json({ ok: true }); });
+  app.post("/api/admin/reminders/push", admin, (req, res) => {
+    if (!saveSubscription(ADMIN_KEY, req.body?.subscription)) return res.status(400).json({ error: "Δεν ενεργοποιήθηκαν οι ειδοποιήσεις." });
+    res.json({ ok: true });
+  });
+  app.post("/api/admin/reminders/push-test", admin, async (req, res) => {
+    const n = await sendPush(ADMIN_KEY, { title: "APEX", body: "Οι ειδοποιήσεις στο κινητό σου λειτουργούν.", url: "/admin.html", tag: "apex-test" });
+    res.json({ ok: n > 0, devices: n });
+  });
 
-  return { runReminders, upcomingFor };
+  return { runReminders, runSubscriptionAlerts, upcomingFor };
 };

@@ -139,6 +139,14 @@
         <label class="field"><span>Δοκιμαστικό email σε</span><input id="rmTest" type="email" placeholder="το email σου"></label>
         <div class="field"><span>&nbsp;</span><button type="button" id="rmTestBtn">Αποστολή δοκιμής</button></div>
       </div>
+      <h3 style="margin:22px 0 6px">Ειδοποιήσεις σε μένα</h3>
+      <p class="muted" style="margin:0 0 12px;font-size:14px">Σου έρχεται ειδοποίηση όταν σε ένα μέλος μένει 1 προπόνηση, όταν τελειώνουν οι προπονήσεις του, 3 μέρες πριν λήξει η συνδρομή του και όταν λήξει. Το ίδιο μήνυμα πηγαίνει και στο μέλος. Στο iPhone άνοιξε το admin από την οθόνη Αφετηρίας.</p>
+      <div class="cols cols-3">
+        <div class="field"><span>Αυτό το κινητό</span><button type="button" class="primary" id="rmMePush">Ενεργοποίηση ειδοποιήσεων</button></div>
+        <label class="field"><span>Το email σου (προαιρετικά)</span><input id="rmAdminEmail" type="email" placeholder="π.χ. apextraininglab53@gmail.com"></label>
+        <div class="field"><span>&nbsp;</span><button type="button" id="rmAdminSave">Αποθήκευση email</button></div>
+      </div>
+      <div id="rmMeNote" class="muted" style="font-size:13px;margin-top:8px"></div>
       <details style="margin-top:14px;font-size:14px"><summary style="cursor:pointer;font-weight:700">Πώς φτιάχνω το Brevo (5 λεπτά)</summary>
         <ol class="muted" style="line-height:1.7;padding-left:20px">
           <li>Άνοιξε το brevo.com και κάνε δωρεάν εγγραφή.</li>
@@ -541,6 +549,8 @@ async function loadReminders(){
       `Στάλθηκαν τις τελευταίες 7 μέρες: ${sent.push||0} στο κινητό, ${sent.email||0} email`;
     if(d.mailFrom&&!$("rmFrom").value)$("rmFrom").value=d.mailFrom;
     $("rmKey").placeholder=d.keySet?"•••••• (έχει αποθηκευτεί)":"xkeysib-...";
+    if(!$("rmAdminEmail").value)$("rmAdminEmail").value=d.adminEmail||"";
+    $("rmMeNote").textContent=(d.adminDevices?`Ειδοποιήσεις ενεργές σε ${d.adminDevices} συσκευή(ές). `:"")+`Ειδοποιήσεις συνδρομών τις τελευταίες 7 μέρες: ${d.subAlerts7||0}`;
   }catch(e){if(e instanceof AuthError)throw e;$("rmStatus").textContent=e.message;}
 }
 async function saveReminders(){
@@ -555,6 +565,31 @@ async function testReminder(){
   try{await api("/api/admin/reminders/test",{method:"POST",body:JSON.stringify({email})});toast("Στάλθηκε. Έλεγξε τα εισερχόμενα (και τα ανεπιθύμητα).");}
   catch(e){toast(e.message,"err");}
   finally{$("rmTestBtn").disabled=false;}
+}
+
+async function adminPushOn(){
+  const btn=$("rmMePush");
+  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+  if(!("serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window)){
+    toast(ios&&!standalone?"Στο iPhone: Κοινοποίηση → Προσθήκη στην οθόνη Αφετηρίας, άνοιξε από εκεί και πάτα ξανά.":"Αυτός ο browser δεν υποστηρίζει ειδοποιήσεις.","err");return;}
+  btn.disabled=true;
+  try{
+    const k=await (await fetch("/api/push/key")).json();
+    if(!k.publicKey)throw new Error("Οι ειδοποιήσεις δεν είναι διαθέσιμες.");
+    if(await Notification.requestPermission()!=="granted")throw new Error("Δεν δόθηκε άδεια για ειδοποιήσεις.");
+    const reg=await navigator.serviceWorker.register("/sw.js");await navigator.serviceWorker.ready;
+    const b=k.publicKey,pad="=".repeat((4-b.length%4)%4),raw=atob((b+pad).replace(/-/g,"+").replace(/_/g,"/"));
+    let sub=await reg.pushManager.getSubscription();
+    if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from([...raw].map(c=>c.charCodeAt(0)))});
+    await api("/api/admin/reminders/push",{method:"POST",body:JSON.stringify({subscription:sub.toJSON()})});
+    await api("/api/admin/reminders/push-test",{method:"POST"});
+    btn.textContent="✓ Ενεργές";toast("Ενεργοποιήθηκαν. Σου στείλαμε δοκιμαστική ειδοποίηση.");loadReminders();
+  }catch(e){btn.disabled=false;toast(e.message,"err");}
+}
+async function saveAdminEmail(){
+  try{await api("/api/admin/reminders/settings",{method:"POST",body:JSON.stringify({admin_email:$("rmAdminEmail").value.trim()})});toast("Αποθηκεύτηκε");loadReminders();}
+  catch(e){toast(e.message,"err");}
 }
 function showTab(t){
   document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===t));
@@ -572,6 +607,8 @@ document.addEventListener("DOMContentLoaded",async()=>{
   $("logoutBtn").onclick=logout;
   $("rmSave").onclick=saveReminders;
   $("rmTestBtn").onclick=testReminder;
+  $("rmMePush").onclick=adminPushOn;
+  $("rmAdminSave").onclick=saveAdminEmail;
   $("refreshBtn").onclick=()=>refreshAll();
   document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 
