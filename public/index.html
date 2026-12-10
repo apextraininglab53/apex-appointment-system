@@ -227,13 +227,17 @@ section.block{padding:clamp(72px,10vw,140px) 0}
 .date-more{display:flex;align-items:center;gap:10px;margin-top:8px;color:var(--muted);font-size:14px}
 .date-more input{background:var(--bg2);border:0;border-radius:10px;padding:10px 12px;color:#fff;color-scheme:dark;min-height:44px}
 .slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;min-height:60px}
-.slot{min-height:66px;border:2px solid transparent;border-radius:14px;background:var(--bg2);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--head);font-size:26px;font-weight:800;line-height:1;transition:background .2s,border-color .2s,transform .2s var(--ease)}
+.slot{min-height:86px;padding:10px 4px;border:2px solid transparent;border-radius:14px;background:var(--bg2);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--head);font-size:26px;font-weight:800;line-height:1;transition:background .2s,border-color .2s,transform .2s var(--ease)}
 .slot small{font-family:var(--body);font-size:12px;font-weight:600;color:var(--muted);margin-top:6px}
 .slot:hover{background:var(--panel2);border-color:var(--edge)}
 .slot:active{transform:scale(.96)}
 .slot.selected{background:var(--blue);border-color:var(--blue-hi);color:#fff}
 .slot.selected small{color:#dbe6ff}
 .slot.low small{color:#ffcf6e}
+.seats{white-space:nowrap;display:inline-flex;align-items:center;gap:5px;font-family:var(--body);font-size:11px;font-weight:800;letter-spacing:.02em;line-height:1;padding:4px 8px;border-radius:999px;margin-bottom:7px;background:#0c2a1f;color:#bff3d9;border:1px solid #1d5a41}
+.seats::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.seats.low{background:#2e2108;color:#ffd98a;border-color:#6b4d12}
+.slot.selected .seats{background:rgba(255,255,255,.18);color:#fff;border-color:rgba(255,255,255,.35)}
 .slots-note{grid-column:1/-1;color:var(--muted);padding:14px 0;font-size:15.5px;display:flex;align-items:center;gap:10px}
 .spin{width:18px;height:18px;border-radius:50%;border:2px solid var(--edge);border-top-color:var(--blue-hi);animation:spin .8s linear infinite;flex:none}
 .skel{min-height:66px;border-radius:14px;background:var(--bg2);animation:shimmer 1.2s ease-in-out infinite}
@@ -360,7 +364,7 @@ footer{padding:56px 0 40px}
   .form-row{grid-template-columns:1fr}
   .book-card{border-radius:22px;margin-inline:calc(var(--gut) * -.4)}
   .slots{grid-template-columns:repeat(3,1fr)}
-  .slot{font-size:23px;min-height:62px}
+  .slot{font-size:23px;min-height:82px}
   .final{grid-template-columns:1fr}
   .final .btn{width:100%;min-height:58px}
   .map,.map iframe{min-height:320px}
@@ -913,8 +917,9 @@ async function loadSlots(opts={}){
       button.className="slot";
       const rem=Number(slot.remaining);
       if(isGroup&&rem>0&&rem<=2)button.classList.add("low");
-      button.innerHTML=String(slot.time).replace(/[<>&]/g,"")+"<small>"+(isGroup?("Μένουν "+(Number.isFinite(rem)?rem:"-")):"Διαθέσιμο")+"</small>";
-      button.setAttribute("aria-label",slot.time+(isGroup?", μένουν "+rem+" θέσεις":", διαθέσιμο"));
+      const seatsN=Number.isFinite(rem)?rem:(isGroup?NaN:1);
+      button.innerHTML=(function(r,g){if(!Number.isFinite(r))return"";const t=r===1?"1 θέση":r+" θέσεις";return'<span class="seats'+(g&&r<=2?" low":"")+'">'+t+"</span>";})(seatsN,isGroup)+String(slot.time).replace(/[<>&]/g,"")+"<small>"+(isGroup?"Mini Group":"Personal")+"</small>";
+      button.setAttribute("aria-label",slot.time+", "+(Number.isFinite(seatsN)?seatsN+(seatsN===1?" θέση":" θέσεις"):"διαθέσιμο"));
       if(keep&&slot.id===keep){button.classList.add("selected");stillThere=true;}
       button.onclick=()=>{
         slotsEl.querySelectorAll(".slot").forEach(x=>x.classList.remove("selected"));
