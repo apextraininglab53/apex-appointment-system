@@ -127,6 +127,28 @@
       <div id="clList"></div>
     </div>
     <div class="card">
+      <h3 style="margin-bottom:6px">Υπενθυμίσεις πελατών (δωρεάν)</h3>
+      <p class="muted" style="margin:0 0 14px;font-size:14px">Κάθε πελάτης που το ενεργοποιεί παίρνει υπενθύμιση μία μέρα πριν το ραντεβού: ειδοποίηση στο κινητό ή/και email. Οι ειδοποιήσεις στο κινητό δουλεύουν ήδη. Για τα email χρειάζεται ένας δωρεάν λογαριασμός Brevo (300 email την ημέρα).</p>
+      <div id="rmStatus" class="muted" style="font-size:14px;margin-bottom:14px">Φόρτωση...</div>
+      <div class="cols cols-3">
+        <label class="field"><span>Brevo API key</span><input id="rmKey" type="password" autocomplete="off" placeholder="xkeysib-..."></label>
+        <label class="field"><span>Email αποστολέα</span><input id="rmFrom" type="email" placeholder="π.χ. apextraininglab53@gmail.com"></label>
+        <div class="field"><span>&nbsp;</span><button type="button" class="primary" id="rmSave">Αποθήκευση</button></div>
+      </div>
+      <div class="cols cols-3" style="margin-top:10px">
+        <label class="field"><span>Δοκιμαστικό email σε</span><input id="rmTest" type="email" placeholder="το email σου"></label>
+        <div class="field"><span>&nbsp;</span><button type="button" id="rmTestBtn">Αποστολή δοκιμής</button></div>
+      </div>
+      <details style="margin-top:14px;font-size:14px"><summary style="cursor:pointer;font-weight:700">Πώς φτιάχνω το Brevo (5 λεπτά)</summary>
+        <ol class="muted" style="line-height:1.7;padding-left:20px">
+          <li>Άνοιξε το brevo.com και κάνε δωρεάν εγγραφή.</li>
+          <li>Senders &amp; IP → Senders → πρόσθεσε το email σου και επιβεβαίωσέ το από το email που θα λάβεις.</li>
+          <li>SMTP &amp; API → API keys → Generate a new API key → αντέγραψέ το.</li>
+          <li>Βάλε το key και το email εδώ, πάτα Αποθήκευση και στείλε δοκιμή.</li>
+        </ol>
+      </details>
+    </div>
+    <div class="card">
       <h3 style="margin-bottom:6px">Αντίγραφο ασφαλείας</h3>
       <p class="muted" style="margin:0 0 14px;font-size:14px">Κατέβασε ένα αρχείο με όλες τις κρατήσεις, τα μέλη και τις συνδρομές. Κράτα το σε υπολογιστή, email ή Google Drive. Καλό είναι μία φορά την εβδομάδα. Ο server κρατάει επίσης μόνος του ένα αντίγραφο κάθε μέρα για τις τελευταίες 14 μέρες.</p>
       <a class="btn primary" href="/api/admin/backup" id="backupBtn" download>Λήψη αντιγράφου</a>
@@ -507,11 +529,39 @@ async function removeClosure(id){
 }
 function closeAll(){document.querySelectorAll(".modal.show,.dialog.show").forEach(x=>x.classList.remove("show"));}
 
+
+/* ---------- Υπενθυμίσεις ---------- */
+async function loadReminders(){
+  try{
+    const d=await api("/api/admin/reminders");
+    const sent={};(d.sent7||[]).forEach(x=>sent[x.channel]=x.n);
+    $("rmStatus").innerHTML=
+      `Κινητό: <b style="color:${d.push?"#7be0a8":"#ff9a9a"}">${d.push?"ενεργό":"ανενεργό"}</b> · ${d.people} πελάτες (${d.devices} συσκευές)<br>`+
+      `Email: <b style="color:${d.email?"#7be0a8":"#ffd27a"}">${d.email?"ενεργό":"δεν έχει ρυθμιστεί"}</b> · ${d.emails} πελάτες με email<br>`+
+      `Στάλθηκαν τις τελευταίες 7 μέρες: ${sent.push||0} στο κινητό, ${sent.email||0} email`;
+    if(d.mailFrom&&!$("rmFrom").value)$("rmFrom").value=d.mailFrom;
+    $("rmKey").placeholder=d.keySet?"•••••• (έχει αποθηκευτεί)":"xkeysib-...";
+  }catch(e){if(e instanceof AuthError)throw e;$("rmStatus").textContent=e.message;}
+}
+async function saveReminders(){
+  const brevo_api_key=$("rmKey").value.trim(),mail_from=$("rmFrom").value.trim();
+  if(!brevo_api_key&&!mail_from){toast("Συμπλήρωσε key ή email","err");return;}
+  try{await api("/api/admin/reminders/settings",{method:"POST",body:JSON.stringify({brevo_api_key,mail_from})});$("rmKey").value="";toast("Αποθηκεύτηκε");loadReminders();}
+  catch(e){toast(e.message,"err");}
+}
+async function testReminder(){
+  const email=$("rmTest").value.trim()||$("rmFrom").value.trim();
+  $("rmTestBtn").disabled=true;
+  try{await api("/api/admin/reminders/test",{method:"POST",body:JSON.stringify({email})});toast("Στάλθηκε. Έλεγξε τα εισερχόμενα (και τα ανεπιθύμητα).");}
+  catch(e){toast(e.message,"err");}
+  finally{$("rmTestBtn").disabled=false;}
+}
 function showTab(t){
   document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===t));
   $("tab-schedule").classList.toggle("hidden",t!=="schedule");
   $("tab-history").classList.toggle("hidden",t!=="history");
   $("tab-settings").classList.toggle("hidden",t!=="settings");
+  if(t==="settings")loadReminders();
 }
 function setSeg(segId,val){document.querySelectorAll("#"+segId+" button").forEach(b=>b.classList.toggle("active",b.dataset.v===val));}
 
@@ -520,6 +570,8 @@ document.addEventListener("DOMContentLoaded",async()=>{
   $("loginForm").addEventListener("submit",login);
   $("pwToggle").onclick=()=>{const p=$("pw");p.type=p.type==="password"?"text":"password";$("pwToggle").textContent=p.type==="password"?"Εμφάνιση":"Απόκρυψη";};
   $("logoutBtn").onclick=logout;
+  $("rmSave").onclick=saveReminders;
+  $("rmTestBtn").onclick=testReminder;
   $("refreshBtn").onclick=()=>refreshAll();
   document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 

@@ -1,5 +1,5 @@
 /* APEX service worker: γρήγορη φόρτωση, ποτέ cache στα API / προσωπικά δεδομένα */
-const VERSION = "apex-v4";
+const VERSION = "apex-v5";
 const CORE = ["/offline.html", "/assets/apex-mark.png", "/assets/apex-logo.png", "/icons/icon-192.png"];
 
 self.addEventListener("install", e => {
@@ -33,4 +33,28 @@ self.addEventListener("fetch", e => {
       })
     );
   }
+});
+
+/* Υπενθυμίσεις προπόνησης (Web Push) */
+self.addEventListener("push", e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data ? e.data.text() : "" }; }
+  e.waitUntil(self.registration.showNotification(d.title || "APEX Training Lab", {
+    body: d.body || "",
+    icon: "/icons/icon-192.png",
+    badge: "/icons/icon-192.png",
+    tag: d.tag || "apex",
+    renotify: true,
+    data: { url: d.url || "/" }
+  }));
+});
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  const target = new URL((e.notification.data && e.notification.data.url) || "/", self.location.origin).href;
+  e.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(list => {
+      for (const c of list) { if (c.url.startsWith(self.location.origin) && "focus" in c) { c.navigate(target).catch(() => {}); return c.focus(); } }
+      return self.clients.openWindow(target);
+    })
+  );
 });

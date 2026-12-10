@@ -256,6 +256,19 @@ section.block{padding:clamp(72px,10vw,140px) 0}
 .message.show{display:block;animation:rise .35s var(--ease)}
 .message.success{background:#0c2a1f;color:#bff3d9}
 .message.error{background:#2c1016;color:#ffd0d0}
+.remind{display:none;margin:-6px 0 20px;padding:18px;border-radius:16px;background:var(--bg2);border:1px solid rgba(47,111,232,.35);animation:rise .35s var(--ease)}
+.remind.show{display:block}
+.remind h3{margin:0 0 4px;font-size:17px;color:#fff}
+.remind p{margin:0 0 14px;font-size:14px;line-height:1.5;color:#9fb0c6}
+.remind .r-row{display:flex;gap:10px;flex-wrap:wrap}
+.remind .r-row input{flex:1 1 200px;min-height:50px;border-radius:12px;border:2px solid #16304f;background:#061020;padding:0 14px;font-size:16px;color:#fff}
+.remind .r-row input:focus{outline:0;border-color:var(--blue)}
+.remind .btn{min-height:50px}
+@media(max-width:520px){.remind .r-row .btn{width:100%}}
+.remind .r-push{width:100%;margin-bottom:10px}
+.remind .r-note{margin:10px 0 0;font-size:13px;color:#7f93ad}
+.remind .r-done{color:#bff3d9;font-weight:700}
+.remind .r-x{float:right;border:0;background:transparent;color:#7f93ad;font-size:22px;line-height:1;cursor:pointer;width:32px;height:32px;margin:-6px -6px 0 0}
 .booking-note{margin-top:16px;color:var(--muted);font-size:14px;line-height:1.5}
 
 /* ---------- CONTACT ---------- */
@@ -541,6 +554,17 @@ footer{padding:56px 0 40px}
 
     <div class="book-card rv">
       <div id="message" class="message" role="status" aria-live="polite" aria-atomic="true"></div>
+      <div id="remind" class="remind" aria-live="polite">
+        <button class="r-x" type="button" id="rClose" aria-label="Κλείσιμο">×</button>
+        <h3>Θες υπενθύμιση;</h3>
+        <p>Σου στέλνουμε δωρεάν υπενθύμιση μία μέρα πριν την προπόνηση.</p>
+        <button class="btn btn-blue r-push" type="button" id="rPush">Ειδοποίηση στο κινητό</button>
+        <div class="r-row" id="rMailRow">
+          <input id="rEmail" type="email" inputmode="email" autocomplete="email" placeholder="Email (προαιρετικά)">
+          <button class="btn btn-dark" type="button" id="rMail">Αποθήκευση</button>
+        </div>
+        <p class="r-note" id="rNote"></p>
+      </div>
 
       <div class="group">
         <div class="step-label">Υπηρεσία</div>
@@ -952,6 +976,7 @@ submitEl.addEventListener("click",async()=>{
     await loadSlots({silent:true});
     showMessage(okText,"success");
     toast("Η κράτηση ολοκληρώθηκε");
+    if(window.apexRemind)window.apexRemind(data.booking_id,phone);
     messageEl.scrollIntoView({behavior:"smooth",block:"center"});
   }catch(error){
     console.error("APEX booking error:",error);
@@ -974,6 +999,85 @@ document.addEventListener("visibilitychange",()=>{
   if(document.visibilityState==="visible"&&!bookingBusy)loadSlots({keepSelection:true,silent:true});
 });
 
+
+/* ========== ΥΠΕΝΘΥΜΙΣΕΙΣ (δωρεάν: κινητό + email) ========== */
+(function(){
+  const box=document.getElementById("remind");
+  const pushBtn=document.getElementById("rPush");
+  const mailBtn=document.getElementById("rMail");
+  const mailIn=document.getElementById("rEmail");
+  const note=document.getElementById("rNote");
+  const KEY="apex-remind";
+  let cur=null,cfg=null;
+  const saved=()=>{try{return JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){return{}}};
+  const save=o=>localStorage.setItem(KEY,JSON.stringify(Object.assign(saved(),o)));
+  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+  const pushSupported="serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window;
+  const digits=p=>String(p||"").replace(/\D/g,"").slice(-10);
+  async function getCfg(){if(cfg)return cfg;try{cfg=await (await fetch("/api/push/key")).json();}catch(e){cfg={};}return cfg;}
+  function b64(s){const p="=".repeat((4-s.length%4)%4);const r=atob((s+p).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from([...r].map(c=>c.charCodeAt(0)));}
+  async function subscription(ask){
+    const c=await getCfg();
+    if(!pushSupported||!c.publicKey)return null;
+    if(Notification.permission==="denied")return null;
+    if(Notification.permission!=="granted"){if(!ask)return null;const p=await Notification.requestPermission();if(p!=="granted")return null;}
+    const reg=await navigator.serviceWorker.register("/sw.js");await navigator.serviceWorker.ready;
+    let sub=await reg.pushManager.getSubscription();
+    if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(c.publicKey)});
+    return sub.toJSON();
+  }
+  async function register(extra){
+    const r=await fetch("/api/reminders/register",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({booking_id:cur.id,phone:cur.phone},extra))});
+    const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Δεν αποθηκεύτηκε.");return d;
+  }
+  function pushDone(){pushBtn.disabled=true;pushBtn.textContent="✓ Ειδοποιήσεις ενεργές σε αυτό το κινητό";}
+  function setNote(t){note.textContent=t||"";}
+  pushBtn.onclick=async()=>{
+    if(ios&&!standalone){setNote("Στο iPhone: πάτα Κοινοποίηση και «Προσθήκη στην οθόνη Αφετηρίας». Άνοιξε το APEX από εκεί και ενεργοποίησε τις ειδοποιήσεις.");return;}
+    pushBtn.disabled=true;
+    try{
+      const sub=await subscription(true);
+      if(!sub){pushBtn.disabled=false;setNote(Notification.permission==="denied"?"Οι ειδοποιήσεις είναι μπλοκαρισμένες. Ενεργοποίησέ τες από τις ρυθμίσεις του browser.":"Οι ειδοποιήσεις δεν υποστηρίζονται σε αυτόν τον browser. Βάλε email.");return;}
+      await register({subscription:sub});save({phone:digits(cur.phone),push:true});pushDone();setNote("");
+    }catch(e){pushBtn.disabled=false;setNote(e.message);}
+  };
+  mailBtn.onclick=async()=>{
+    const email=mailIn.value.trim();
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){mailIn.focus();setNote("Γράψε ένα σωστό email.");return;}
+    mailBtn.disabled=true;
+    try{const d=await register({email});save({phone:digits(cur.phone),email});
+      mailBtn.textContent="✓ Αποθηκεύτηκε";setNote(d.confirmed?"Σου στείλαμε email επιβεβαίωσης.":"Θα λάβεις υπενθύμιση στο email.");
+    }catch(e){mailBtn.disabled=false;setNote(e.message);}
+  };
+  document.getElementById("rClose").onclick=()=>box.classList.remove("show");
+  window.apexRemind=async function(id,phone){
+    if(!id)return;
+    cur={id,phone};
+    const s=saved();const same=s.phone&&s.phone===digits(phone);
+    pushBtn.disabled=false;pushBtn.textContent="Ειδοποίηση στο κινητό";
+    mailBtn.disabled=false;mailBtn.textContent="Αποθήκευση";
+    mailIn.value=same&&s.email?s.email:"";setNote("");
+    const c=await getCfg();
+    pushBtn.style.display=(pushSupported&&c.publicKey)||ios?"":"none";
+    document.getElementById("rMailRow").style.display=c.email?"":"none";
+    if(!c.publicKey&&!c.email)return;
+    // Ήδη ενεργές υπενθυμίσεις για το ίδιο τηλέφωνο: εγγραφή αυτόματα, χωρίς ερωτήσεις
+    if(same){
+      try{
+        const extra={};
+        if(s.push){const sub=await subscription(false);if(sub)extra.subscription=sub;}
+        if(s.email&&c.email)extra.email=s.email;
+        if(extra.subscription||extra.email){await register(extra);
+          if(extra.subscription)pushDone();
+          if(extra.email){mailBtn.disabled=true;mailBtn.textContent="✓ Αποθηκεύτηκε";}
+          setNote("Οι υπενθυμίσεις σου είναι ενεργές.");
+        }
+      }catch(e){}
+    }
+    box.classList.add("show");
+  };
+})();
 /* ========== INIT ========== */
 syncSeg();
 renderDays();

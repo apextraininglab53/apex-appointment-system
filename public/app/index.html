@@ -287,6 +287,17 @@ details.rules[open] summary:after{transform:rotate(45deg)}
     <div id="profile"></div>
   </section>
 
+  <section class="sec" id="remindSec">
+    <h2>Υπενθυμίσεις</h2>
+    <p style="margin:0 0 14px;color:var(--soft);font-size:14px;line-height:1.5">Δωρεάν υπενθύμιση μία μέρα πριν από κάθε ραντεβού.</p>
+    <button id="pmPush" class="btn btn-blue" type="button">Ειδοποίηση στο κινητό</button>
+    <div id="pmMailWrap" style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap">
+      <input id="pmEmail" type="email" inputmode="email" autocomplete="email" placeholder="Email (προαιρετικά)" style="flex:1 1 200px">
+      <button id="pmMail" class="btn btn-dark" type="button" style="width:auto;padding:0 20px">Αποθήκευση</button>
+    </div>
+    <p id="pmNote" style="margin:10px 0 0;font-size:13px;color:var(--soft)"></p>
+  </section>
+
   <div id="accountError" class="error" role="alert"></div>
 </section>
 </div>
@@ -582,6 +593,7 @@ async function loadAccount(opts={}){
   lastData=d;
   const upcoming=Array.isArray(d.upcoming_bookings)?d.upcoming_bookings:[];
   renderProfile(d.client||{});
+  if(window.pmRemindInit)window.pmRemindInit();
   renderSubscription(d);
   renderUpcoming(upcoming);
   renderNext(upcoming);
@@ -648,6 +660,48 @@ $("bookingBtn").onclick=()=>{$("bookingPanel").classList.remove("hidden");$("boo
   try{await loadAccount();showAccount();
     if(location.hash==="#book")setTimeout(()=>$("bookingBtn").click(),200);
   }catch(e){}
+})();
+
+/* Υπενθυμίσεις μέλους */
+(function(){
+  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+  const ok="serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window;
+  let cfg=null,loaded=false;
+  const note=t=>{$("pmNote").textContent=t||"";};
+  function b64(s){const p="=".repeat((4-s.length%4)%4);const r=atob((s+p).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from([...r].map(c=>c.charCodeAt(0)));}
+  async function sub(ask){
+    if(!ok||!cfg?.publicKey||Notification.permission==="denied")return null;
+    if(Notification.permission!=="granted"){if(!ask)return null;if(await Notification.requestPermission()!=="granted")return null;}
+    const reg=await navigator.serviceWorker.register("/sw.js");await navigator.serviceWorker.ready;
+    let s=await reg.pushManager.getSubscription();
+    if(!s)s=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(cfg.publicKey)});
+    return s.toJSON();
+  }
+  const save=body=>api("/api/premium/reminders",{method:"POST",body:JSON.stringify(body)});
+  function pushOn(){$("pmPush").disabled=true;$("pmPush").textContent="✓ Ειδοποιήσεις ενεργές σε αυτό το κινητό";}
+  window.pmRemindInit=async function(){
+    if(loaded)return;loaded=true;
+    try{cfg=await api("/api/premium/reminders");}catch(e){loaded=false;return;}
+    if(!cfg.publicKey&&!ios)$("pmPush").style.display="none";
+    if(!cfg.emailEnabled)$("pmMailWrap").style.display="none";
+    if(!cfg.publicKey&&!cfg.emailEnabled){$("remindSec").classList.add("hidden");return;}
+    $("pmEmail").value=cfg.email||"";
+    if(ok&&Notification.permission==="granted"){try{const s=await sub(false);if(s){await save({subscription:s});pushOn();}}catch(e){}}
+  };
+  $("pmPush").onclick=async()=>{
+    if(ios&&!standalone){note("Στο iPhone: πάτα Κοινοποίηση και «Προσθήκη στην οθόνη Αφετηρίας». Άνοιξε το APEX από εκεί και πάτα ξανά εδώ.");return;}
+    $("pmPush").disabled=true;
+    try{const s=await sub(true);
+      if(!s){$("pmPush").disabled=false;note(ok&&Notification.permission==="denied"?"Οι ειδοποιήσεις είναι μπλοκαρισμένες. Ενεργοποίησέ τες από τις ρυθμίσεις.":"Δεν υποστηρίζονται ειδοποιήσεις εδώ. Βάλε email.");return;}
+      await save({subscription:s});pushOn();note("");toast("Οι ειδοποιήσεις ενεργοποιήθηκαν");
+    }catch(e){$("pmPush").disabled=false;note(e.message);}
+  };
+  $("pmMail").onclick=async()=>{
+    const email=$("pmEmail").value.trim();
+    if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){note("Γράψε ένα σωστό email.");return;}
+    try{await save({email});note(email?"Θα λαμβάνεις υπενθυμίσεις στο email.":"Οι υπενθυμίσεις με email σταμάτησαν.");toast("Αποθηκεύτηκε");}catch(e){note(e.message);}
+  };
 })();
 </script>
 <script src="/pwa.js" defer></script>

@@ -4177,6 +4177,11 @@ setInterval(autoBackup, 6 * 60 * 60 * 1000).unref();
 
 /* ----- Premium pages ----- */
 
+/* =========================================================
+   ΥΠΕΝΘΥΜΙΣΕΙΣ: ειδοποίηση κινητού + email (δωρεάν)
+========================================================= */
+require("./reminders")({ app, db, admin, premiumClientAuth, normalizePhone, athensLocalToMs: premiumAthensLocalToMs });
+
 app.get("/admin-premium.html", (req,res) => {
   res.sendFile(path.join(__dirname,"public","admin-premium.html"));
 });
