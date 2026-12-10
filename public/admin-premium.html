@@ -48,6 +48,8 @@
 .sub-box small{display:block;color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
 .sub-box b{display:block;font-family:var(--head);font-size:26px;line-height:1.1;margin-top:4px}
 .sub-box.hl{background:var(--blue-deep);border-color:var(--blue)}
+.adv>summary::-webkit-details-marker{display:none}
+.adv>summary:after{content:" +";color:var(--muted)}.adv[open]>summary:after{content:" −"}
 .pay-box{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between;border-radius:14px;padding:12px 14px;margin:12px 0;border:1px solid}
 .pay-box.paid{background:#0c2a1f;border-color:#1d5a3f;color:#bff3d9}.pay-box.unpaid{background:#3a1520;border-color:#6b2433;color:#ffc2cc}
 .pay-box b{font-family:var(--head);font-size:20px;letter-spacing:.04em}.pay-box small{display:block;font-size:12.5px;opacity:.85;margin-top:2px}
@@ -116,15 +118,30 @@
 
   <div class="tabs" role="tablist">
     <button type="button" class="tab active" data-tab="pClients" id="clientsBtn">Πελάτες <span class="count" id="cntClients">0</span></button>
+    <button type="button" class="tab" data-tab="pOwed" id="owedBtn">Χρωστάνε <span class="count" id="cntOwed">0</span></button>
     <button type="button" class="tab" data-tab="pLow" id="lowClientsBtn">Μένουν ≤2 <span class="count" id="cntLow">0</span></button>
     <button type="button" class="tab" data-tab="pActive" id="activeMembersBtn">Ενεργά <span class="count" id="cntActive">0</span></button>
     <button type="button" class="tab" data-tab="pExpired" id="expiredMembersBtn">Ληγμένα <span class="count" id="cntExpired">0</span></button>
+    <button type="button" class="tab" data-tab="pFinance" id="financeBtn">Ταμείο</button>
     <button type="button" class="tab" data-tab="pPrograms" id="programsBtn">Προγράμματα</button>
   </div>
 
   <section class="card tabpane" id="pClients">
     <p class="muted" style="margin:0 0 12px;font-size:14px">Κάθε φάκελος είναι ένα κινητό. Πάτα τον για να δεις τα ονόματα και μετά άνοιξε την καρτέλα.</p>
     <div id="clients" class="clients"></div>
+  </section>
+
+  <section class="card tabpane hidden" id="pOwed">
+    <p class="muted" style="margin:0 0 12px;font-size:14px">Μέλη με απλήρωτο τρέχον πακέτο, πρώτα τα παλαιότερα. Πάτα το όνομα για την καρτέλα ή στείλε υπενθύμιση στο WhatsApp.</p>
+    <div id="owedClients" class="clients"></div>
+  </section>
+
+  <section class="card tabpane hidden" id="pFinance">
+    <div class="cols keep2" style="align-items:end;margin-bottom:12px">
+      <label class="field" style="margin:0"><span>Μήνας</span><input id="finMonth" type="month"></label>
+      <button type="button" id="finReload">Ενημέρωση</button>
+    </div>
+    <div id="finOut"></div>
   </section>
 
   <section class="card tabpane hidden" id="pLow">
@@ -356,6 +373,7 @@ function showTab(id) {
 
 function updateCounts() {
   $("cntClients").textContent = $("clients").querySelectorAll(".customer-folder").length;
+  if ($("cntOwed")) $("cntOwed").textContent = $("owedClients").querySelectorAll(".client").length;
   $("cntLow").textContent = $("lowClients").querySelectorAll(".client").length;
   $("cntActive").textContent = $("activeMembers").querySelectorAll(".client").length;
   $("cntExpired").textContent = $("expiredMembers").querySelectorAll(".client").length;
@@ -471,6 +489,51 @@ function renderLowClients(allRows) {
   }).join("") || `<div class="notice">Δεν υπάρχουν πελάτες με 2 ή λιγότερες προπονήσεις.</div>`;
 }
 
+function waLink(phone, text) {
+  const x = String(phone || "").replace(/\D/g, "");
+  return `https://wa.me/${x.length === 10 ? "30" + x : x}?text=${encodeURIComponent(text)}`;
+}
+function payReminderText(name, sub) {
+  const f = x => String(x || "").split("-").reverse().join("/");
+  const first = String(name || "").trim().split(/\s+/)[0] || "";
+  return `Γεια σου${first ? " " + first : ""}, από το APEX Training Lab. Το πακέτο σου (${sub.package_sessions} προπονήσεις, ${f(sub.start_date)} – ${f(sub.end_date)}) έχει ξεκινήσει και η πληρωμή του εκκρεμεί. Μπορείς να την τακτοποιήσεις στην επόμενη προπόνηση. Ευχαριστούμε.`;
+}
+function renderOwed(allRows) {
+  const target = $("owedClients"); if (!target) return;
+  const f = x => String(x || "").split("-").reverse().join("/");
+  const rows = (Array.isArray(allRows) ? allRows : []).filter(c => c.subscription && !c.subscription.paid)
+    .sort((a, b) => String(a.subscription.start_date).localeCompare(String(b.subscription.start_date)));
+  target.innerHTML = rows.map(c => {
+    const sub = c.subscription;
+    return `<div class="client" data-owed-client-id="${Number(c.id)}">
+      <div style="font-weight:900">${esc(c.name || "Χωρίς όνομα")}<span class="pay-tag unpaid">ΑΠΛΗΡΩΤΟ</span></div>
+      <div class="muted" style="font-size:12px;margin-top:5px">${esc(c.phone || "")} • Πακέτο ${esc(sub.package_sessions)}${sub.service_type ? " " + esc(sub.service_type) : ""} • από ${esc(f(sub.start_date))}</div>
+      <a class="btn" style="margin-top:10px;display:inline-flex" target="_blank" rel="noopener" data-wa="1" href="${waLink(c.phone, payReminderText(c.name, sub))}">Υπενθύμιση πληρωμής (WhatsApp)</a>
+    </div>`;
+  }).join("") || `<div class="notice">Όλα τα τρέχοντα πακέτα είναι πληρωμένα.</div>`;
+}
+
+async function loadFinance() {
+  const out = $("finOut"); if (!out) return;
+  if (!$("finMonth").value) $("finMonth").value = localToday().slice(0, 7);
+  try {
+    const d = await api("/api/premium/admin/finance?month=" + encodeURIComponent($("finMonth").value));
+    const eur = n => Number(n || 0).toLocaleString("el-GR", {minimumFractionDigits: 0, maximumFractionDigits: 2}) + "€";
+    const f = x => String(x || "").split("-").reverse().join("/");
+    const methods = Object.entries(d.by_method || {});
+    out.innerHTML = `
+      <div class="sub-grid">
+        <div class="sub-box hl"><small>Εισπράξεις μήνα</small><b>${eur(d.total)}</b></div>
+        <div class="sub-box"><small>Πληρωμές</small><b>${d.count}</b></div>
+        <div class="sub-box ${d.owed.length ? "low" : ""}"><small>Χρωστάνε τώρα</small><b>${d.owed.length}</b></div>
+      </div>
+      ${methods.length ? `<h3 style="margin:16px 0 6px">Ανά τρόπο</h3>${methods.map(([m, v]) => `<div class="row"><span>${esc(m)} (${v.count})</span><b>${eur(v.total)}</b></div>`).join("")}` : ""}
+      ${d.without_amount ? `<p class="muted" style="margin-top:8px">${d.without_amount} πληρωμές δεν έχουν ποσό και δεν μετράνε στο σύνολο.</p>` : ""}
+      <h3 style="margin:16px 0 6px">Πληρωμές μήνα</h3>
+      ${d.payments.map(p => `<div class="row" data-fin-client="${p.client_id}" style="cursor:pointer"><span><b>${esc(p.name)}</b><br><small class="muted">${esc(f(p.paid_at))} · Πακέτο ${esc(p.package_sessions)}${p.paid_method ? " · " + esc(p.paid_method) : ""}</small></span><b>${p.paid_amount != null ? eur(p.paid_amount) : "—"}</b></div>`).join("") || `<div class="notice">Δεν υπάρχουν πληρωμές αυτόν τον μήνα.</div>`}`;
+  } catch (e) { out.innerHTML = `<div class="notice">${esc(e.message)}</div>`; }
+}
+
 function canonicalMember(group) {
   return group.find(c => c.manual_name) || [...group].sort((a, b) => Number(a.id) - Number(b.id))[0];
 }
@@ -521,6 +584,7 @@ async function loadClients() {
     const allRows = await api("/api/premium/admin/clients");
     window.__allClients = allRows;
     renderLowClients(allRows);
+    renderOwed(allRows);
     renderSubscriptionLists(allRows);
     const groups = new Map();
     for (const c of allRows) {
@@ -623,14 +687,11 @@ async function openClient(id) {
             <div class="sub-box"><small>Χρήση</small><b>${d.subscription.used} / ${d.subscription.package_sessions}</b></div>
             <div class="sub-box"><small>Λήξη</small><b>${esc(String(d.subscription.end_date || "").split("-").reverse().join("/"))}</b></div>
           </div>
-          ${payBoxHtml(d.subscription)}
-          <div class="row"><span>Πακέτο</span><b>${d.subscription.package_sessions}</b></div>
-          <div class="row"><span>Υπηρεσία πακέτου</span><b>${esc(d.subscription.service_type || "Δεν έχει οριστεί")}</b></div>
-          <div class="row"><span>Έναρξη</span><b>${d.subscription.start_date}</b></div>
-          <div class="row"><span>Λήξη</span><b>${d.subscription.end_date}</b></div>
-          <div class="row"><span>Χρήση από booking</span><b>${d.subscription.used}</b></div>
-          <div class="row"><span>Υπόλοιπο</span><b>${d.subscription.remaining}</b></div>
+          ${payBoxHtml(d.subscription, d.client)}
+          <div class="row"><span>Πακέτο</span><b>${d.subscription.package_sessions} · ${esc(d.subscription.service_type || "Δεν έχει οριστεί")}</b></div>
+          <div class="row"><span>Έναρξη</span><b>${esc(String(d.subscription.start_date || "").split("-").reverse().join("/"))}</b></div>
         ` : "Δεν υπάρχει ενεργή συνδρομή."}
+        <label class="row" style="cursor:pointer;align-items:center"><span>Αυτόματη ανανέωση στη λήξη<br><small class="muted">Νέο ίδιο πακέτο, απλήρωτο μέχρι να πληρώσει</small></span><input id="autoRenew" type="checkbox" ${d.client.auto_renew === 0 ? "" : "checked"} style="width:24px;height:24px;flex:none"></label>
       </div>
 
       <div class="card">
@@ -674,6 +735,9 @@ async function openClient(id) {
         <button type="button" class="primary block" id="renewBtn" style="margin-top:12px">Ανανέωση</button>
       </div>
 
+      <details class="card adv">
+        <summary style="cursor:pointer;font-weight:800;list-style:none">ΠΡΟΧΩΡΗΜΕΝΑ <span class="muted" style="font-weight:600">· διόρθωση χρήσης, τύπος πακέτου</span></summary>
+        <div style="margin-top:12px">
       <div class="card">
         <h3>Διόρθωση χρήσης</h3>
         <p class="muted">Γράψε πόσες συνεδρίες έχει χρησιμοποιήσει συνολικά στο τρέχον πακέτο.</p>
@@ -696,6 +760,8 @@ async function openClient(id) {
         </div>
         ${d.subscription || d.subscription_history?.length ? "" : '<p class="muted">Δεν υπάρχει συνδρομή για αυτό το μέλος. Κάνε πρώτα ανανέωση πακέτου για να ορίσεις τύπο.</p>'}
       </div>
+        </div>
+      </details>
 
       <div class="card">
         <h3>ΡΑΝΤΕΒΟΥ ΑΝΑ ΠΑΚΕΤΟ</h3>
@@ -785,6 +851,10 @@ async function openClient(id) {
     if ($("saveServiceTypeBtn")) $("saveServiceTypeBtn").onclick = () => saveServiceType(id);
     $("addAttendanceBtn").onclick = () => addManualAttendance(id);
     $("renewBtn").onclick = () => renew(id);
+    $("autoRenew").onchange = async () => {
+      try { const r = await api("/api/premium/admin/clients/" + id + "/auto-renew", {method:"POST", body:JSON.stringify({on:$("autoRenew").checked})}); toast(r.message); }
+      catch(e) { $("autoRenew").checked = !$("autoRenew").checked; showError(e.message); }
+    };
     $("renewPaidAt").value = localToday();
     $("renewPaid").onchange = () => { $("renewPayFields").style.display = $("renewPaid").checked ? "" : "none"; };
     $("detail").querySelectorAll("[data-pay-sid]").forEach(btn => btn.addEventListener("click", e => {
@@ -989,7 +1059,7 @@ async function deleteManualAttendance(id, attendanceId) {
   } catch(e) { showDetailError(e.message); }
 }
 
-function payBoxHtml(sub) {
+function payBoxHtml(sub, client) {
   if (!sub) return "";
   const f = x => String(x || "").split("-").reverse().join("/");
   const info = [sub.paid_at ? f(sub.paid_at) : "", sub.paid_amount != null ? String(sub.paid_amount).replace(".", ",") + "€" : "", sub.paid_method || ""].filter(Boolean).join(" · ");
@@ -1004,7 +1074,8 @@ function payBoxHtml(sub) {
         <button type="button" class="primary" data-pay-sid="${sub.id}" data-pay-to="1" style="flex:1 1 140px">ΑΠΟΘΗΚΕΥΣΗ</button>
         <button type="button" data-pay-sid="${sub.id}" data-pay-to="0" style="flex:1 1 120px">Αναίρεση</button></div>`
     : `<div class="pay-box unpaid"><div style="flex:1 1 100%"><b>ΑΠΛΗΡΩΤΟ</b><small>Το τρέχον πακέτο δεν έχει πληρωθεί.</small></div>${fields}
-        <button type="button" class="primary" data-pay-sid="${sub.id}" data-pay-to="1" style="flex:1 1 100%">ΠΛΗΡΩΘΗΚΕ</button></div>`;
+        <button type="button" class="primary" data-pay-sid="${sub.id}" data-pay-to="1" style="flex:1 1 100%">ΠΛΗΡΩΘΗΚΕ</button>
+        ${client ? `<a class="btn" target="_blank" rel="noopener" href="${waLink(client.phone, payReminderText(client.name, sub))}" style="flex:1 1 100%;text-align:center;box-sizing:border-box;min-width:0;max-width:100%">ΥΠΕΝΘΥΜΙΣΗ ΠΛΗΡΩΜΗΣ (WHATSAPP)</a>` : ""}</div>`;
 }
 
 async function setPaid(clientId, sid, paid) {
@@ -1192,6 +1263,15 @@ document.addEventListener("DOMContentLoaded", () => {
     if (item) openClient(Number(item.dataset.lowClientId));
   });
   $("createProgramBtn").addEventListener("click", createProgram);
+  $("owedClients").addEventListener("click", e => {
+    if (e.target.closest("[data-wa]")) return;
+    const item = e.target.closest("[data-owed-client-id]");
+    if (item) openClient(Number(item.dataset.owedClientId));
+  });
+  $("financeBtn").addEventListener("click", loadFinance);
+  $("finReload").addEventListener("click", loadFinance);
+  $("finMonth").addEventListener("change", loadFinance);
+  $("finOut").addEventListener("click", e => { const r = e.target.closest("[data-fin-client]"); if (r) openClient(Number(r.dataset.finClient)); });
   $("closeModalBtn").addEventListener("click", closeModal);
 
   $("search").addEventListener("input", () => {

@@ -2414,6 +2414,10 @@ premiumEnsureColumn("premium_clients", "manual_name", "INTEGER NOT NULL DEFAULT 
   if (!cols.includes("paid_amount")) db.exec("ALTER TABLE premium_subscriptions ADD COLUMN paid_amount REAL");
   if (!cols.includes("paid_method")) db.exec("ALTER TABLE premium_subscriptions ADD COLUMN paid_method TEXT");
 }
+{
+  const ccols = db.pragma("table_info(premium_clients)").map(c => c.name);
+  if (!ccols.includes("auto_renew")) db.exec("ALTER TABLE premium_clients ADD COLUMN auto_renew INTEGER NOT NULL DEFAULT 1");
+}
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS premium_manual_attendance (
@@ -3093,7 +3097,7 @@ function premiumAutoRenew() {
     const due = db.prepare(`
       SELECT s.* FROM premium_subscriptions s
       JOIN premium_clients c ON c.id = s.client_id
-      WHERE s.active=1 AND c.deleted=0 AND c.active=1
+      WHERE s.active=1 AND c.deleted=0 AND c.active=1 AND COALESCE(c.auto_renew,1)=1
         AND s.end_date < ? AND s.end_date >= ?
         AND s.id = (SELECT MAX(id) FROM premium_subscriptions WHERE client_id=s.client_id AND active=1)
     `).all(today, oldest);
@@ -3921,6 +3925,44 @@ function premiumPayDate(v) {
   const t = getAthensNowParts();
   return `${t.year}-${t.month}-${t.day}`;
 }
+
+// Admin: auto-renew on/off per member.
+app.post("/api/premium/admin/clients/:id/auto-renew", premiumAdmin, (req, res) => {
+  const id = Number(req.params.id);
+  const on = req.body?.on === true || req.body?.on === 1 || req.body?.on === "1";
+  const r = db.prepare("UPDATE premium_clients SET auto_renew=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND deleted=0").run(on ? 1 : 0, id);
+  if (!r.changes) return res.status(404).json({error:"Πελάτης δεν βρέθηκε."});
+  res.json({ok:true, message: on ? "Η αυτόματη ανανέωση ενεργοποιήθηκε." : "Η αυτόματη ανανέωση απενεργοποιήθηκε."});
+});
+
+// Admin: cash summary for a month (by payment date) + who owes.
+app.get("/api/premium/admin/finance", premiumAdmin, (req, res) => {
+  const t = getAthensNowParts();
+  const month = /^\d{4}-\d{2}$/.test(String(req.query.month || "")) ? String(req.query.month) : `${t.year}-${t.month}`;
+  const paid = db.prepare(`
+    SELECT s.id, s.client_id, s.package_sessions, s.service_type, s.start_date, s.end_date, s.paid_at, s.paid_amount, s.paid_method, c.name, c.phone
+    FROM premium_subscriptions s JOIN premium_clients c ON c.id=s.client_id
+    WHERE s.paid=1 AND substr(s.paid_at,1,7)=?
+    ORDER BY s.paid_at DESC, s.id DESC
+  `).all(month);
+  const byMethod = {};
+  let total = 0, withoutAmount = 0;
+  for (const r of paid) {
+    const m = r.paid_method || "Χωρίς τρόπο";
+    byMethod[m] = byMethod[m] || {count: 0, total: 0};
+    byMethod[m].count++;
+    if (r.paid_amount != null) { byMethod[m].total += Number(r.paid_amount); total += Number(r.paid_amount); }
+    else withoutAmount++;
+  }
+  const owed = db.prepare(`
+    SELECT s.id, s.client_id, s.package_sessions, s.service_type, s.start_date, s.end_date, c.name, c.phone
+    FROM premium_subscriptions s JOIN premium_clients c ON c.id=s.client_id
+    WHERE s.active=1 AND s.paid=0 AND c.deleted=0
+      AND s.id=(SELECT MAX(id) FROM premium_subscriptions WHERE client_id=s.client_id AND active=1)
+    ORDER BY s.start_date ASC
+  `).all();
+  res.json({month, total: Math.round(total * 100) / 100, count: paid.length, without_amount: withoutAmount, by_method: byMethod, payments: paid, owed});
+});
 
 // Admin marks a package as paid / unpaid.
 app.post("/api/premium/admin/subscriptions/:sid/payment", premiumAdmin, (req, res) => {

@@ -268,6 +268,28 @@ APEX Training Lab · Λεωφόρος Ικάρου 97, Ηράκλειο · 694 3
       const today = athensDateStr(Date.now());
       const clients = db.prepare("SELECT id,name,phone FROM premium_clients WHERE deleted=0").all();
       for (const c of clients) {
+        // νέο πακέτο από αυτόματη ανανέωση: ενημέρωση μέλους και διαχειριστή (μία φορά)
+        try {
+          const ar = db.prepare(`
+            SELECT s.id,s.start_date,s.end_date,s.package_sessions,s.paid FROM premium_subscriptions s
+            JOIN premium_subscription_events e ON e.subscription_id=s.id AND e.event_type='AUTO_RENEWAL'
+            WHERE s.client_id=? AND s.active=1 ORDER BY s.id DESC LIMIT 1`).get(c.id);
+          if (ar && !subLogged.get(ar.id, "autorenew")) {
+            subLog.run(ar.id, "autorenew");
+            const pk = normalizePhone(c.phone);
+            const range = `${fmtDM(ar.start_date)} – ${fmtDM(ar.end_date)}`;
+            const mb = `Ξεκίνησε το νέο σου πακέτο ${ar.package_sessions} προπονήσεων (${range}).${ar.paid ? "" : " Η πληρωμή εκκρεμεί."}`;
+            await sendPush(pk, { title: "Νέο πακέτο APEX", body: mb, url: "/app/", tag: `apex-ar-${ar.id}` });
+            if (emailReady()) {
+              const email = contactEmail(pk);
+              if (email) { try { await sendEmail(email, c.name, "Νέο πακέτο · APEX", emailHtml({ title: "Νέο πακέτο", lines: [esc(mb), "Τηλέφωνο: 694 382 0715 · 2811 815 465"], name: c.name, unsubUrl: unsubUrl(pk) }), mb); } catch (e) { console.error("Autorenew email:", e.message); } }
+            }
+            const ab = `${c.name}: αυτόματη ανανέωση, νέο πακέτο ${ar.package_sessions} (${range})${ar.paid ? "" : " — ΑΠΛΗΡΩΤΟ"}`;
+            await sendPush(ADMIN_KEY, { title: "APEX · Νέο πακέτο", body: ab, url: "/admin-premium.html", tag: `apex-adm-ar-${ar.id}` });
+            const ae = adminEmail();
+            if (emailReady() && ae) { try { await sendEmail(ae, "", ab, emailHtml({ title: "Αυτόματη ανανέωση", lines: [esc(ab), `Τηλέφωνο: ${esc(c.phone)}`], name: "", unsubUrl: SITE + "/admin-premium.html" }), ab); } catch (e) { console.error("Admin email:", e.message); } }
+          }
+        } catch (e) { console.error("Autorenew alert:", e.message); }
         let st; try { st = premiumState(c.id); } catch (e) { continue; }
         const a = subAlertFor(st, today);
         if (!a || subLogged.get(a.sub.id, a.kind)) continue;
