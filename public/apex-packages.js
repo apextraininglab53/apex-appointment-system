@@ -58,6 +58,7 @@
     return `<div class="apk-row"><div><b>${esc(dayLabel(r.date))}${r.time ? " · " + esc(r.time) : ""}</b><div class="apk-m">${esc(r.service || "")}${meta.length ? "<br>" + meta.map(x => x.includes("<") ? x : esc(x)).join("<br>") : ""}</div></div><span class="apk-b ${cls}">${badge}</span></div>`;
   }
   function payBadge(p, opts) {
+    if (!opts.admin) return p.current ? (p.paid ? `<span class="apk-pay paid">ΠΛΗΡΩΜΕΝΟ</span>` : `<span class="apk-pay unpaid">ΕΚΚΡΕΜΕΙ ΠΛΗΡΩΜΗ</span>`) : "";
     const info = p.paid ? [p.paid_at ? dmy(p.paid_at) : "", p.paid_amount != null ? String(p.paid_amount).replace(".", ",") + "€" : "", p.paid_method || ""].filter(Boolean).join(" · ") : "";
     let html = p.paid ? `<span class="apk-pay paid">ΠΛΗΡΩΜΕΝΟ${info ? " · " + esc(info) : ""}</span>` : `<span class="apk-pay unpaid">${opts.admin ? "ΑΠΛΗΡΩΤΟ" : "ΕΚΚΡΕΜΕΙ ΠΛΗΡΩΜΗ"}</span>`;
     if (opts.admin) html += `<button type="button" class="apk-paybtn" data-pay-sid="${esc(p.id)}" data-pay-to="${p.paid ? 0 : 1}">${p.paid ? "Αναίρεση" : "Σήμανση πληρωμένο"}</button>`;

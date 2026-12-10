@@ -667,6 +667,7 @@ async function openClient(id) {
         </div>
         <label class="field" style="margin-top:12px;display:flex;align-items:center;gap:10px;flex-direction:row"><input id="renewPaid" type="checkbox" style="width:22px;height:22px;flex:none"><span style="margin:0">Πληρώθηκε τώρα</span></label>
         <div class="cols" id="renewPayFields" style="display:none">
+          <label class="field"><span>Ημερομηνία πληρωμής</span><input id="renewPaidAt" type="date"></label>
           <label class="field"><span>Ποσό € (προαιρετικά)</span><input id="renewAmount" type="text" inputmode="decimal" placeholder="π.χ. 60"></label>
           <label class="field"><span>Τρόπος</span><select id="renewMethod"><option value="">—</option><option>Μετρητά</option><option>Κάρτα</option><option>Τράπεζα</option><option>IRIS</option></select></label>
         </div>
@@ -784,6 +785,7 @@ async function openClient(id) {
     if ($("saveServiceTypeBtn")) $("saveServiceTypeBtn").onclick = () => saveServiceType(id);
     $("addAttendanceBtn").onclick = () => addManualAttendance(id);
     $("renewBtn").onclick = () => renew(id);
+    $("renewPaidAt").value = localToday();
     $("renewPaid").onchange = () => { $("renewPayFields").style.display = $("renewPaid").checked ? "" : "none"; };
     $("detail").querySelectorAll("[data-pay-sid]").forEach(btn => btn.addEventListener("click", e => {
       e.preventDefault(); e.stopPropagation();
@@ -991,11 +993,17 @@ function payBoxHtml(sub) {
   if (!sub) return "";
   const f = x => String(x || "").split("-").reverse().join("/");
   const info = [sub.paid_at ? f(sub.paid_at) : "", sub.paid_amount != null ? String(sub.paid_amount).replace(".", ",") + "€" : "", sub.paid_method || ""].filter(Boolean).join(" · ");
+  const today = localToday();
+  const methods = m => ["Μετρητά","Κάρτα","Τράπεζα","IRIS"].map(x => `<option${x === m ? " selected" : ""}>${x}</option>`).join("");
+  const fields = `
+        <label class="field" style="flex:1 1 100%;margin:0"><span>Ημερομηνία πληρωμής</span><input id="payDate" type="date" value="${esc(sub.paid_at || today)}" max="${today}"></label>
+        <input id="payAmount" type="text" inputmode="decimal" placeholder="Ποσό € (προαιρετικά)" value="${sub.paid_amount != null ? esc(String(sub.paid_amount).replace(".", ",")) : ""}" style="flex:1 1 140px;min-width:0">
+        <select id="payMethod" style="flex:1 1 120px;min-width:0">${methods(sub.paid_method || "Μετρητά")}</select>`;
   return sub.paid
-    ? `<div class="pay-box paid"><div><b>ΠΛΗΡΩΜΕΝΟ</b>${info ? `<small>${esc(info)}</small>` : ""}</div><button type="button" data-pay-sid="${sub.id}" data-pay-to="0">Αναίρεση</button></div>`
-    : `<div class="pay-box unpaid"><div style="flex:1 1 100%"><b>ΑΠΛΗΡΩΤΟ</b><small>Το τρέχον πακέτο δεν έχει πληρωθεί.</small></div>
-        <input id="payAmount" type="text" inputmode="decimal" placeholder="Ποσό € (προαιρετικά)" style="flex:1 1 140px;min-width:0">
-        <select id="payMethod" style="flex:1 1 120px;min-width:0"><option>Μετρητά</option><option>Κάρτα</option><option>Τράπεζα</option><option>IRIS</option></select>
+    ? `<div class="pay-box paid"><div style="flex:1 1 100%"><b>ΠΛΗΡΩΜΕΝΟ</b>${info ? `<small>${esc(info)}</small>` : ""}</div>${fields}
+        <button type="button" class="primary" data-pay-sid="${sub.id}" data-pay-to="1" style="flex:1 1 140px">ΑΠΟΘΗΚΕΥΣΗ</button>
+        <button type="button" data-pay-sid="${sub.id}" data-pay-to="0" style="flex:1 1 120px">Αναίρεση</button></div>`
+    : `<div class="pay-box unpaid"><div style="flex:1 1 100%"><b>ΑΠΛΗΡΩΤΟ</b><small>Το τρέχον πακέτο δεν έχει πληρωθεί.</small></div>${fields}
         <button type="button" class="primary" data-pay-sid="${sub.id}" data-pay-to="1" style="flex:1 1 100%">ΠΛΗΡΩΘΗΚΕ</button></div>`;
 }
 
@@ -1004,8 +1012,18 @@ async function setPaid(clientId, sid, paid) {
     const body = {paid};
     if (paid) {
       const cur = $("payAmount") && $("payAmount").closest(".pay-box")?.querySelector(`[data-pay-sid="${sid}"]`);
-      body.paid_amount = cur ? $("payAmount").value : "";
-      body.paid_method = cur ? $("payMethod").value : "";
+      if (cur) {
+        if (!$("payDate").value) throw new Error("Βάλε την ημερομηνία πληρωμής.");
+        body.paid_at = $("payDate").value;
+        body.paid_amount = $("payAmount").value;
+        body.paid_method = $("payMethod").value;
+      } else {
+        const d = prompt("Ημερομηνία πληρωμής (ΗΗ/ΜΜ/ΕΕΕΕ):", localToday().split("-").reverse().join("/"));
+        if (d === null) return;
+        const m = String(d).trim().match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/);
+        if (!m) throw new Error("Γράψε την ημερομηνία ως ΗΗ/ΜΜ/ΕΕΕΕ.");
+        body.paid_at = `${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`;
+      }
     } else if (!(await ask("Να σημειωθεί το πακέτο ως απλήρωτο;"))) return;
     const r = await api("/api/premium/admin/subscriptions/" + sid + "/payment", {method:"POST", body:JSON.stringify(body)});
     showOk(r.message || "Αποθηκεύτηκε.");
@@ -1027,6 +1045,7 @@ async function renew(id) {
         start_date:start,
         end_date:end,
         paid:$("renewPaid").checked,
+        paid_at:$("renewPaidAt").value,
         paid_amount:$("renewAmount").value,
         paid_method:$("renewMethod").value
       })
