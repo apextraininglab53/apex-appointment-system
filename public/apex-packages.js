@@ -11,7 +11,7 @@
 .apk-cur{font-size:11px;font-weight:800;letter-spacing:.06em;background:#2f6fe8;color:#fff;border-radius:999px;padding:3px 9px}
 .apk-old{font-size:11px;font-weight:800;letter-spacing:.06em;background:#16304f;color:#9fb0c6;border-radius:999px;padding:3px 9px}
 .apk-sub{font-size:13.5px;color:#9fb0c6}
-.apk-sum{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 100%}
+.apk-sum{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 100%;align-items:center}
 .apk-chip{font-size:12px;font-weight:700;border-radius:999px;padding:4px 9px;background:#0f2440;color:#c9d5e6}
 .apk-chip.ok{background:#0c2a1f;color:#bff3d9}.apk-chip.up{background:#10264a;color:#a9c6ff}.apk-chip.no{background:#2d2510;color:#ffd27a}
 .apk-list{border-top:1px solid #16304f;padding:4px 16px 8px}
@@ -22,7 +22,10 @@
 .apk-b{white-space:nowrap;font-size:12px;font-weight:800;border-radius:999px;padding:5px 10px;flex:none}
 .apk-b.ok{background:#0c2a1f;color:#bff3d9}.apk-b.cx{background:#1b2433;color:#9fb0c6}.apk-b.up{background:#10264a;color:#a9c6ff}.apk-b.no{background:#2d2510;color:#ffd27a}
 .apk-empty{padding:12px 0;color:#8ea2bb;font-size:14px}
-.apk-note{font-size:12.5px;color:#8ea2bb;margin:0}`;
+.apk-note{font-size:12.5px;color:#8ea2bb;margin:0}
+.apk-pay{font-size:12px;font-weight:800;border-radius:999px;padding:4px 10px}
+.apk-pay.paid{background:#0c2a1f;color:#bff3d9;border:1px solid #1d5a3f}.apk-pay.unpaid{background:#3a1520;color:#ffc2cc;border:1px solid #6b2433}
+.apk-paybtn{font:inherit;font-size:12px;font-weight:800;border-radius:999px;padding:5px 11px;cursor:pointer;border:1px solid #2f6fe8;background:#0f2440;color:#dbe7ff}`;
   let injected = false;
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const DAYS = ["Κυρ", "Δευ", "Τρί", "Τετ", "Πέμ", "Παρ", "Σάβ"];
@@ -54,6 +57,12 @@
     if (r.notes) meta.push(esc(r.notes));
     return `<div class="apk-row"><div><b>${esc(dayLabel(r.date))}${r.time ? " · " + esc(r.time) : ""}</b><div class="apk-m">${esc(r.service || "")}${meta.length ? "<br>" + meta.map(x => x.includes("<") ? x : esc(x)).join("<br>") : ""}</div></div><span class="apk-b ${cls}">${badge}</span></div>`;
   }
+  function payBadge(p, opts) {
+    const info = p.paid ? [p.paid_at ? dmy(p.paid_at) : "", p.paid_amount != null ? String(p.paid_amount).replace(".", ",") + "€" : "", p.paid_method || ""].filter(Boolean).join(" · ") : "";
+    let html = p.paid ? `<span class="apk-pay paid">ΠΛΗΡΩΜΕΝΟ${info ? " · " + esc(info) : ""}</span>` : `<span class="apk-pay unpaid">${opts.admin ? "ΑΠΛΗΡΩΤΟ" : "ΕΚΚΡΕΜΕΙ ΠΛΗΡΩΜΗ"}</span>`;
+    if (opts.admin) html += `<button type="button" class="apk-paybtn" data-pay-sid="${esc(p.id)}" data-pay-to="${p.paid ? 0 : 1}">${p.paid ? "Αναίρεση" : "Σήμανση πληρωμένο"}</button>`;
+    return html;
+  }
   window.apexRenderPackages = function (packages, opts = {}) {
     if (!injected) { const st = document.createElement("style"); st.textContent = css; document.head.appendChild(st); injected = true; }
     if (!Array.isArray(packages) || !packages.length) return `<p class="apk-note">Δεν υπάρχει πακέτο ακόμα.</p>`;
@@ -65,6 +74,7 @@
   <span class="apk-h">Πακέτο ${esc(p.package_sessions)}${p.service_type ? " · " + esc(p.service_type) : ""} ${p.current ? '<span class="apk-cur">ΤΡΕΧΟΝ</span>' : '<span class="apk-old">ΠΑΛΙΟ</span>'}</span>
   <span class="apk-sub">${esc(dmy(p.start_date))} – ${esc(dmy(p.end_date))}${p.period_end && p.period_end !== p.end_date ? ` (ραντεβού έως ${esc(dmy(p.period_end))}, μετά ξεκινά το επόμενο πακέτο)` : ""}</span>
   <span class="apk-sum">
+    ${payBadge(p, opts)}
     <span class="apk-chip ok">Χρεώθηκαν ${esc(p.used)} από ${esc(p.package_sessions)}</span>
     <span class="apk-chip">Υπόλοιπο ${esc(p.remaining)}</span>
     ${c.upcoming ? `<span class="apk-chip up">Προσεχή ${c.upcoming}</span>` : ""}

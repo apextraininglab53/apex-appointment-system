@@ -2406,6 +2406,15 @@ premiumEnsureColumn("premium_clients", "manual_name", "INTEGER NOT NULL DEFAULT 
   }
 }
 
+// Payment status per package (set only by Admin).
+{
+  const cols = db.pragma("table_info(premium_subscriptions)").map(c => c.name);
+  if (!cols.includes("paid")) db.exec("ALTER TABLE premium_subscriptions ADD COLUMN paid INTEGER NOT NULL DEFAULT 0");
+  if (!cols.includes("paid_at")) db.exec("ALTER TABLE premium_subscriptions ADD COLUMN paid_at TEXT");
+  if (!cols.includes("paid_amount")) db.exec("ALTER TABLE premium_subscriptions ADD COLUMN paid_amount REAL");
+  if (!cols.includes("paid_method")) db.exec("ALTER TABLE premium_subscriptions ADD COLUMN paid_method TEXT");
+}
+
 db.exec(`
   CREATE TABLE IF NOT EXISTS premium_manual_attendance (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -2941,6 +2950,10 @@ function premiumPackagesHistory(clientId) {
       period_end: end,
       current: !!(current && sub.id === current.id),
       created_at: sub.created_at,
+      paid: !!sub.paid,
+      paid_at: sub.paid_at || null,
+      paid_amount: sub.paid_amount ?? null,
+      paid_method: sub.paid_method || null,
       used: u.used,
       remaining: u.remaining,
       overridden: u.overridden,
@@ -3840,6 +3853,38 @@ app.post("/api/premium/admin/clients/:id/delete", premiumAdmin, (req,res) => {
   res.json({ok:true,message:`Ο πελάτης ${client.name} αφαιρέθηκε από τη λίστα.`});
 });
 
+function premiumPayAmount(v) {
+  const n = Number(String(v ?? "").replace(",", ".").replace(/[^\d.]/g, ""));
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
+}
+function premiumPayMethod(v) {
+  const m = String(v || "").trim();
+  return ["Μετρητά", "Κάρτα", "Τράπεζα", "IRIS"].includes(m) ? m : null;
+}
+function premiumPayDate(v) {
+  const d = String(v || "");
+  if (/^\d{4}-\d{2}-\d{2}$/.test(d)) return d;
+  const t = getAthensNowParts();
+  return `${t.year}-${t.month}-${t.day}`;
+}
+
+// Admin marks a package as paid / unpaid.
+app.post("/api/premium/admin/subscriptions/:sid/payment", premiumAdmin, (req, res) => {
+  const sid = Number(req.params.sid);
+  const sub = db.prepare("SELECT * FROM premium_subscriptions WHERE id=?").get(sid);
+  if (!sub) return res.status(404).json({error:"Το πακέτο δεν βρέθηκε."});
+  const paid = req.body?.paid === true || req.body?.paid === 1 || req.body?.paid === "1";
+  if (paid) {
+    db.prepare("UPDATE premium_subscriptions SET paid=1,paid_at=?,paid_amount=?,paid_method=? WHERE id=?")
+      .run(premiumPayDate(req.body?.paid_at), premiumPayAmount(req.body?.paid_amount), premiumPayMethod(req.body?.paid_method), sid);
+  } else {
+    db.prepare("UPDATE premium_subscriptions SET paid=0,paid_at=NULL,paid_amount=NULL,paid_method=NULL WHERE id=?").run(sid);
+  }
+  db.prepare("INSERT INTO premium_audit(admin_action,target_type,target_id,details) VALUES(?,?,?,?)")
+    .run(paid ? "MARK_PAID" : "MARK_UNPAID", "subscription", String(sid), JSON.stringify(req.body || {}));
+  res.json({ok:true, message: paid ? "Το πακέτο σημειώθηκε ως πληρωμένο." : "Το πακέτο σημειώθηκε ως απλήρωτο."});
+});
+
 app.post("/api/premium/admin/clients/:id/subscription", premiumAdmin, (req,res) => {
   const id = Number(req.params.id);
   const sessions = Number(req.body?.package_sessions);
@@ -3852,6 +3897,9 @@ app.post("/api/premium/admin/clients/:id/subscription", premiumAdmin, (req,res) 
   }
   const selected = db.prepare("SELECT id,phone FROM premium_clients WHERE id=? AND deleted=0").get(id);
   if (!selected) return res.status(404).json({error:"Πελάτης δεν βρέθηκε."});
+  const payNow = req.body?.paid === true || req.body?.paid === 1 || req.body?.paid === "1";
+  const payAmount = premiumPayAmount(req.body?.paid_amount);
+  const payMethod = premiumPayMethod(req.body?.paid_method);
 
   // One renewal action creates a distinct subscription/event for every active,
   // non-deleted profile sharing the selected phone. The selected profile is
@@ -3866,9 +3914,13 @@ app.post("/api/premium/admin/clients/:id/subscription", premiumAdmin, (req,res) 
     for (const target of targets) {
       db.prepare("UPDATE premium_subscriptions SET active=0 WHERE client_id=?").run(target.id);
       const info = db.prepare(`
-        INSERT INTO premium_subscriptions(client_id,package_sessions,service_type,start_date,end_date)
-        VALUES(?,?,?,?,?)
-      `).run(target.id,sessions,serviceType,start,end);
+        INSERT INTO premium_subscriptions(client_id,package_sessions,service_type,start_date,end_date,paid,paid_at,paid_amount,paid_method)
+        VALUES(?,?,?,?,?,?,?,?,?)
+      `).run(target.id,sessions,serviceType,start,end,
+        payNow && target.id === id ? 1 : 0,
+        payNow && target.id === id ? premiumPayDate(req.body?.paid_at) : null,
+        payNow && target.id === id ? payAmount : null,
+        payNow && target.id === id ? payMethod : null);
 
       db.prepare("INSERT INTO premium_subscription_events(subscription_id,event_type,details) VALUES(?,?,?)")
         .run(info.lastInsertRowid,"RENEWAL",JSON.stringify({sessions,service_type:serviceType,start,end,phone_group:true}));
