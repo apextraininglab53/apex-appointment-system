@@ -560,11 +560,11 @@ async function loadClients() {
           <div class="folder-left">
             <span class="avatar">${esc(initials(folderTitle))}</span>
             <div>
-              <div class="folder-title">${esc(folderTitle || "Χωρίς όνομα")}</div>
+              <div class="folder-title">${esc(folderTitle || "Χωρίς όνομα")}${(() => { const subs = group.filter(c => c.subscription); if (!subs.length) return ""; const un = subs.some(c => !c.subscription.paid); return `<span class="pay-tag ${un ? "unpaid" : "paid"}">${un ? "ΑΠΛΗΡΩΤΟ" : "ΠΛΗΡΩΜΕΝΟ"}</span>`; })()}</div>
               ${folderSubtitle}
             </div>
           </div>
-          <span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end">${group.some(c => c.subscription && !c.subscription.paid) ? '<span class="pay-tag unpaid" style="margin:0">ΑΠΛΗΡΩΤΟ</span>' : ""}<span class="folder-count">${group.length} ${group.length === 1 ? "όνομα" : "ονόματα"}</span></span>
+          <span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end"><span class="folder-count">${group.length} ${group.length === 1 ? "όνομα" : "ονόματα"}</span></span>
         </div>
         <div class="customer-folder-body">${names}</div>
       </div>`;

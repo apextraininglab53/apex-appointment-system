@@ -71,7 +71,7 @@
       const rows = p.rows || [];
       return `<details class="apk-pkg"${(p.current || (i === 0 && opts.openFirst !== false)) ? " open" : ""}>
 <summary>
-  <span class="apk-h">Πακέτο ${esc(p.package_sessions)}${p.service_type ? " · " + esc(p.service_type) : ""} ${p.current ? '<span class="apk-cur">ΤΡΕΧΟΝ</span>' : '<span class="apk-old">ΠΑΛΙΟ</span>'}</span>
+  <span class="apk-h">Πακέτο ${esc(p.package_sessions)}${p.service_type ? " · " + esc(p.service_type) : ""} ${p.current ? '<span class="apk-cur">ΤΡΕΧΟΝ</span>' : '<span class="apk-old">ΠΑΛΙΟ</span>'}${p.auto_renewed ? ' <span class="apk-old">ΑΥΤΟΜΑΤΗ ΑΝΑΝΕΩΣΗ</span>' : ""}</span>
   <span class="apk-sub">${esc(dmy(p.start_date))} – ${esc(dmy(p.end_date))}${p.period_end && p.period_end !== p.end_date ? ` (ραντεβού έως ${esc(dmy(p.period_end))}, μετά ξεκινά το επόμενο πακέτο)` : ""}</span>
   <span class="apk-sum">
     ${payBadge(p, opts)}

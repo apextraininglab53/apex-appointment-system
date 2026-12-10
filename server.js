@@ -2950,6 +2950,7 @@ function premiumPackagesHistory(clientId) {
       period_end: end,
       current: !!(current && sub.id === current.id),
       created_at: sub.created_at,
+      auto_renewed: !!db.prepare("SELECT 1 FROM premium_subscription_events WHERE subscription_id=? AND event_type='AUTO_RENEWAL' LIMIT 1").get(sub.id),
       paid: !!sub.paid,
       paid_at: sub.paid_at || null,
       paid_amount: sub.paid_amount ?? null,
@@ -3069,6 +3070,58 @@ function premiumState(clientId) {
 
   return { active: true, reason: "ACTIVE", remaining: usage.remaining, subscription: sub };
 }
+
+// Auto-renewal: when a package expires by date, a new package of the same
+// type/size starts the next day and stays UNPAID until Admin marks it paid.
+// Only packages that expired within the last 7 days are renewed, so clients
+// who left long ago do not get endless packages.
+function premiumAddMonths(ymd, months) {
+  const [y, m, d] = ymd.split("-").map(Number);
+  const target = new Date(Date.UTC(y, m - 1 + months, 1));
+  const last = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+  target.setUTCDate(Math.min(d, last));
+  return target.toISOString().slice(0, 10);
+}
+function premiumAddDays(ymd, days) {
+  return new Date(Date.parse(ymd + "T00:00:00Z") + days * 864e5).toISOString().slice(0, 10);
+}
+function premiumAutoRenew() {
+  try {
+    const t = getAthensNowParts();
+    const today = `${t.year}-${t.month}-${t.day}`;
+    const oldest = premiumAddDays(today, -7);
+    const due = db.prepare(`
+      SELECT s.* FROM premium_subscriptions s
+      JOIN premium_clients c ON c.id = s.client_id
+      WHERE s.active=1 AND c.deleted=0 AND c.active=1
+        AND s.end_date < ? AND s.end_date >= ?
+        AND s.id = (SELECT MAX(id) FROM premium_subscriptions WHERE client_id=s.client_id AND active=1)
+    `).all(today, oldest);
+    let n = 0;
+    const run = db.transaction(sub => {
+      let start = premiumAddDays(sub.end_date, 1);
+      const days = Math.round((Date.parse(sub.end_date) - Date.parse(sub.start_date)) / 864e5);
+      const months = Math.max(1, Math.min(3, Math.round(days / 30)));
+      let end = premiumAddDays(premiumAddMonths(start, months), -1);
+      if (end < today) { start = today; end = premiumAddDays(premiumAddMonths(start, months), -1); }
+      db.prepare("UPDATE premium_subscriptions SET active=0 WHERE client_id=?").run(sub.client_id);
+      const info = db.prepare(`
+        INSERT INTO premium_subscriptions(client_id,package_sessions,service_type,start_date,end_date,paid)
+        VALUES(?,?,?,?,?,0)
+      `).run(sub.client_id, sub.package_sessions, sub.service_type, start, end);
+      db.prepare("INSERT INTO premium_subscription_events(subscription_id,event_type,details) VALUES(?,?,?)")
+        .run(info.lastInsertRowid, "AUTO_RENEWAL", JSON.stringify({from: sub.id, sessions: sub.package_sessions, service_type: sub.service_type, start, end}));
+      db.prepare("INSERT INTO premium_audit(admin_action,target_type,target_id,details) VALUES(?,?,?,?)")
+        .run("AUTO_RENEW_SUBSCRIPTION", "client", String(sub.client_id), JSON.stringify({from: sub.id, start, end, paid: false}));
+      n++;
+    });
+    for (const sub of due) run(sub);
+    if (n) console.log(`[auto-renew] ${n} νέα πακέτα (απλήρωτα)`);
+    return n;
+  } catch (e) { console.error("[auto-renew]", e.message); return 0; }
+}
+setTimeout(premiumAutoRenew, 5000);
+setInterval(premiumAutoRenew, 10 * 60 * 1000);
 
 function premiumAdmin(req, res, next) {
   const expected = process.env.ADMIN_PASSWORD || "CHANGE_ME";
@@ -3681,6 +3734,7 @@ app.get("/api/premium/admin/dashboard", premiumAdmin, (req, res) => {
 
 app.get("/api/premium/admin/clients", premiumAdmin, (req, res) => {
   premiumSyncCustomers();
+  premiumAutoRenew();
   const q = String(req.query.q || "").trim();
   const allRows = db.prepare(`
     SELECT * FROM premium_clients

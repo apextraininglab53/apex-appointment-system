@@ -465,6 +465,8 @@ function renderSubscription(d){
 function renderProfile(client){
   const first=String(client.name||"").trim().split(/\s+/)[0]||"";
   $("welcome").textContent=first?`Γεια σου, ${first}`:"Καλώς ήρθες";
+  const sub=lastData&&lastData.subscription;
+  if(sub){const b=document.createElement("span");b.className="badge "+(sub.paid?"ok":"bad");b.style.cssText="margin:0 0 0 10px;vertical-align:middle;font-family:inherit;letter-spacing:.03em";b.textContent=sub.paid?"Πληρωμένο":"Εκκρεμεί πληρωμή";$("welcome").appendChild(b);}
   $("profile").innerHTML=`
     <div class="row"><span class="label">Όνομα</span><span class="value">${esc(client.name)}</span></div>
     <div class="row"><span class="label">Τηλέφωνο</span><span class="value">${esc(client.phone)}</span></div>
