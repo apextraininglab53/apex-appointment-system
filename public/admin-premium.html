@@ -691,7 +691,6 @@ async function openClient(id) {
           <div class="row"><span>Πακέτο</span><b>${d.subscription.package_sessions} · ${esc(d.subscription.service_type || "Δεν έχει οριστεί")}</b></div>
           <div class="row"><span>Έναρξη</span><b>${esc(String(d.subscription.start_date || "").split("-").reverse().join("/"))}</b></div>
         ` : "Δεν υπάρχει ενεργή συνδρομή."}
-        <label class="row" style="cursor:pointer;align-items:center"><span>Αυτόματη ανανέωση στη λήξη<br><small class="muted">Νέο ίδιο πακέτο, απλήρωτο μέχρι να πληρώσει</small></span><input id="autoRenew" type="checkbox" ${d.client.auto_renew === 0 ? "" : "checked"} style="width:24px;height:24px;flex:none"></label>
       </div>
 
       <div class="card">
@@ -851,10 +850,6 @@ async function openClient(id) {
     if ($("saveServiceTypeBtn")) $("saveServiceTypeBtn").onclick = () => saveServiceType(id);
     $("addAttendanceBtn").onclick = () => addManualAttendance(id);
     $("renewBtn").onclick = () => renew(id);
-    $("autoRenew").onchange = async () => {
-      try { const r = await api("/api/premium/admin/clients/" + id + "/auto-renew", {method:"POST", body:JSON.stringify({on:$("autoRenew").checked})}); toast(r.message); }
-      catch(e) { $("autoRenew").checked = !$("autoRenew").checked; showError(e.message); }
-    };
     $("renewPaidAt").value = localToday();
     $("renewPaid").onchange = () => { $("renewPayFields").style.display = $("renewPaid").checked ? "" : "none"; };
     $("detail").querySelectorAll("[data-pay-sid]").forEach(btn => btn.addEventListener("click", e => {

@@ -3124,8 +3124,32 @@ function premiumAutoRenew() {
     return n;
   } catch (e) { console.error("[auto-renew]", e.message); return 0; }
 }
-setTimeout(premiumAutoRenew, 5000);
-setInterval(premiumAutoRenew, 10 * 60 * 1000);
+// Auto-renewal is OFF by request: APEX renews packages manually.
+// Undo any package that was created automatically and is still unpaid,
+// and restore the previous package as the current one.
+function premiumUndoAutoRenewals() {
+  try {
+    const rows = db.prepare(`
+      SELECT s.id, s.client_id, s.paid, e.details FROM premium_subscriptions s
+      JOIN premium_subscription_events e ON e.subscription_id=s.id AND e.event_type='AUTO_RENEWAL'
+    `).all();
+    let n = 0;
+    const undo = db.transaction(r => {
+      let from = null; try { from = JSON.parse(r.details || "{}").from; } catch (e) {}
+      db.prepare("DELETE FROM premium_subscription_events WHERE subscription_id=?").run(r.id);
+      db.prepare("DELETE FROM premium_subscriptions WHERE id=?").run(r.id);
+      if (from && !db.prepare("SELECT 1 FROM premium_subscriptions WHERE client_id=? AND active=1").get(r.client_id)) {
+        db.prepare("UPDATE premium_subscriptions SET active=1 WHERE id=? AND client_id=?").run(from, r.client_id);
+      }
+      db.prepare("INSERT INTO premium_audit(admin_action,target_type,target_id,details) VALUES(?,?,?,?)")
+        .run("UNDO_AUTO_RENEWAL", "client", String(r.client_id), JSON.stringify({removed: r.id, restored: from}));
+      n++;
+    });
+    for (const r of rows) if (!r.paid) undo(r);
+    if (n) console.log(`[auto-renew] αναιρέθηκαν ${n} αυτόματα πακέτα`);
+  } catch (e) { console.error("[auto-renew undo]", e.message); }
+}
+premiumUndoAutoRenewals();
 
 function premiumAdmin(req, res, next) {
   const expected = process.env.ADMIN_PASSWORD || "CHANGE_ME";
@@ -3738,7 +3762,6 @@ app.get("/api/premium/admin/dashboard", premiumAdmin, (req, res) => {
 
 app.get("/api/premium/admin/clients", premiumAdmin, (req, res) => {
   premiumSyncCustomers();
-  premiumAutoRenew();
   const q = String(req.query.q || "").trim();
   const allRows = db.prepare(`
     SELECT * FROM premium_clients
