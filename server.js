@@ -2378,6 +2378,7 @@ const APEX_TERMS = [
   "Διατηρούμε τον χώρο καθαρό: ό,τι χρησιμοποιείται επιστρέφεται στη θέση του και καθαρίζεται μετά τη χρήση."
 ];
 const APEX_MAX_OPEN_BOOKINGS = 3;
+app.locals.apexTerms = { version: APEX_TERMS_VERSION, list: APEX_TERMS };
 db.exec(`
   CREATE TABLE IF NOT EXISTS booking_noshow (
     booking_id INTEGER PRIMARY KEY,

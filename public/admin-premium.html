@@ -706,6 +706,7 @@ async function openClient(id) {
         ${d.blocked
           ? `<div class="pay-box unpaid" style="margin:0"><div><b>ΜΠΛΟΚΑΡΙΣΜΕΝΟ</b><small>Δεν μπορεί να κλείσει ραντεβού online.</small></div><button type="button" id="blockBtn" data-block-to="0">Ξεμπλοκάρισμα</button></div>`
           : `<button type="button" class="danger" id="blockBtn" data-block-to="1">ΜΠΛΟΚΑΡΙΣΜΑ ΚΙΝΗΤΟΥ</button>`}
+        <button type="button" id="termsMailBtn" style="margin-top:10px;width:100%">ΑΠΟΣΤΟΛΗ ΟΡΩΝ ΜΕ EMAIL</button>
       </div>`;
       })()}
 
@@ -866,6 +867,11 @@ async function openClient(id) {
     if ($("saveServiceTypeBtn")) $("saveServiceTypeBtn").onclick = () => saveServiceType(id);
     $("addAttendanceBtn").onclick = () => addManualAttendance(id);
     $("renewBtn").onclick = () => renew(id);
+    $("termsMailBtn").onclick = async () => {
+      if (!(await ask(`Να σταλούν οι όροι κράτησης με email στο ${d.client.name};`, "Όροι κράτησης", "Αποστολή"))) return;
+      try { const r = await api("/api/admin/terms-email", {method:"POST", body:JSON.stringify({client_id:id})}); showOk(r.message); }
+      catch(e) { showError(e.message); }
+    };
     $("blockBtn").onclick = async () => {
       const on = $("blockBtn").dataset.blockTo === "1";
       if (on && !(await ask(`Να μπλοκαριστεί το ${d.client.phone}; Δεν θα μπορεί να κλείσει ραντεβού online.`, "Μαύρη λίστα", "Μπλοκάρισμα"))) return;

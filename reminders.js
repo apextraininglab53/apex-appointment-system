@@ -429,6 +429,68 @@ APEX Training Lab · Λεωφόρος Ικάρου 97, Ηράκλειο · 694 3
       res.json({ ok: true });
     } catch (e) { res.status(400).json({ error: e.message }); }
   });
+  /* ---------- email με τους όρους κράτησης ---------- */
+  db.exec(`CREATE TABLE IF NOT EXISTS terms_mail_log (email TEXT NOT NULL, version TEXT NOT NULL, sent_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(email, version))`);
+  function termsRecipients(clientId) {
+    const out = new Map();
+    const off = new Set(db.prepare("SELECT phone_key FROM reminder_contacts WHERE email_off=1").all().map(r => r.phone_key));
+    const add = (email, name, phone) => {
+      const e = String(email || "").trim(); if (!validEmail(e)) return;
+      const pk = normalizePhone(phone || ""); if (pk && off.has(pk)) return;
+      const k = e.toLowerCase(); if (!out.has(k)) out.set(k, { email: e, name: name || "", pk });
+    };
+    if (clientId) {
+      const c = db.prepare("SELECT name,phone,email FROM premium_clients WHERE id=? AND deleted=0").get(clientId);
+      if (c) { if (c.email) add(c.email, c.name, c.phone); else { const e = contactEmail(normalizePhone(c.phone)); if (e) add(e, c.name, c.phone); } }
+      return [...out.values()];
+    }
+    for (const c of db.prepare("SELECT name,phone,email FROM premium_clients WHERE deleted=0 AND email IS NOT NULL AND email<>''").all()) add(c.email, c.name, c.phone);
+    for (const c of db.prepare("SELECT phone_key,email FROM reminder_contacts WHERE email IS NOT NULL AND email<>'' AND email_off=0").all()) {
+      const b = db.prepare("SELECT name FROM bookings WHERE phone=? OR phone LIKE ? ORDER BY id DESC LIMIT 1").get(c.phone_key, "%" + c.phone_key.slice(-10));
+      add(c.email, b?.name || "", c.phone_key);
+    }
+    return [...out.values()];
+  }
+  function termsMail(name, pk) {
+    const t = app.locals.apexTerms || { list: [], version: "" };
+    const html = emailHtml({
+      title: "Νέοι όροι κράτησης", name, unsubUrl: pk ? unsubUrl(pk) : SITE,
+      lines: [
+        "Για να λειτουργεί το πρόγραμμα σωστά για όλους, από εδώ και πέρα ισχύουν οι παρακάτω όροι σε κάθε κράτηση:",
+        ...t.list.map((l, i) => `<b style="color:#fff">${i + 1}.</b> ${esc(l)}`),
+        "Σε κάθε νέα κράτηση από το site ή την εφαρμογή θα σου ζητείται να τους αποδεχτείς. Για οποιαδήποτε απορία, πάρε μας στο 694 382 0715.",
+        "Ευχαριστούμε,<br>APEX Training Lab"
+      ]
+    });
+    const text = "Νέοι όροι κράτησης APEX Training Lab:\n" + t.list.map((l, i) => `${i + 1}. ${l}`).join("\n") + "\nΤηλ. 694 382 0715";
+    return { html, text, version: t.version };
+  }
+  app.get("/api/admin/terms-email", admin, (req, res) => {
+    const v = (app.locals.apexTerms || {}).version || "";
+    const all = termsRecipients();
+    const sent = new Set(db.prepare("SELECT email FROM terms_mail_log WHERE version=?").all(v).map(r => r.email));
+    res.json({ email: emailReady(), total: all.length, pending: all.filter(r => !sent.has(r.email.toLowerCase())).length, version: v });
+  });
+  app.post("/api/admin/terms-email", admin, async (req, res) => {
+    if (!emailReady()) return res.status(400).json({ error: "Το email δεν έχει ρυθμιστεί. Βάλε πρώτα το Brevo στα Εργαλεία." });
+    const clientId = Number(req.body?.client_id) || 0;
+    const list = termsRecipients(clientId);
+    if (!list.length) return res.status(400).json({ error: clientId ? "Το μέλος δεν έχει email." : "Δεν υπάρχει κανένας πελάτης με email." });
+    const v = (app.locals.apexTerms || {}).version || "";
+    const done = db.prepare("SELECT 1 FROM terms_mail_log WHERE email=? AND version=?");
+    const log = db.prepare("INSERT OR REPLACE INTO terms_mail_log(email,version) VALUES(?,?)");
+    let sent = 0, skipped = 0, failed = 0;
+    for (const r of list) {
+      const k = r.email.toLowerCase();
+      if (!clientId && !req.body?.force && done.get(k, v)) { skipped++; continue; }
+      try { const m = termsMail(r.name, r.pk); await sendEmail(r.email, r.name, "Νέοι όροι κράτησης · APEX Training Lab", m.html, m.text); log.run(k, v); sent++; }
+      catch (e) { failed++; console.error("Terms mail:", e.message); }
+    }
+    const parts = [sent ? `Στάλθηκαν ${sent} email.` : "Δεν στάλθηκε νέο email."];
+    if (skipped) parts.push(`${skipped} τους είχαν ήδη λάβει.`);
+    if (failed) parts.push(`${failed} απέτυχαν.`);
+    res.json({ ok: sent > 0 || (!failed && skipped > 0), sent, skipped, failed, message: parts.join(" ") });
+  });
   app.post("/api/admin/reminders/run", admin, async (req, res) => { await runReminders(); await runSubscriptionAlerts(true); res.json({ ok: true }); });
   app.post("/api/admin/reminders/push", admin, (req, res) => {
     if (!saveSubscription(ADMIN_KEY, req.body?.subscription)) return res.status(400).json({ error: "Δεν ενεργοποιήθηκαν οι ειδοποιήσεις." });
