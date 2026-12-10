@@ -312,6 +312,11 @@ APEX Training Lab · Λεωφόρος Ικάρου 97, Ηράκλειο · 694 3
   }
   function saveEmail(pk, email) {
     if (!validEmail(email)) return false;
+    // να φαίνεται και στην καρτέλα του μέλους στο admin
+    try {
+      for (const c of db.prepare("SELECT id,phone,email FROM premium_clients WHERE deleted=0").all())
+        if (normalizePhone(c.phone) === pk && !c.email) db.prepare("UPDATE premium_clients SET email=? WHERE id=?").run(String(email).trim(), c.id);
+    } catch (e) {}
     db.prepare(`INSERT INTO reminder_contacts(phone_key,email,email_off) VALUES(?,?,0)
       ON CONFLICT(phone_key) DO UPDATE SET email=excluded.email,email_off=0,updated_at=CURRENT_TIMESTAMP`).run(pk, String(email).trim().slice(0, 200));
     return true;

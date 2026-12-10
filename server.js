@@ -2470,6 +2470,43 @@ function premiumClientNameKeys(client) {
   return names;
 }
 
+
+/* Ταίριασμα κράτησης με μέλος: πάντα με το τηλέφωνο.
+   Αν το τηλέφωνο ανήκει σε ένα μόνο μέλος, η κράτηση είναι δική του
+   όπως κι αν γράφτηκε το όνομα (τόνοι, κεφαλαία, σειρά, υποκοριστικό).
+   Αν το τηλέφωνο το μοιράζονται πολλά μέλη (π.χ. οικογένεια), συγκρίνεται
+   το όνομα χωρίς τόνους και ανεξάρτητα από τη σειρά των λέξεων. */
+function premiumLooseName(value) {
+  return String(value || "")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("el-GR").replace(/ς/g, "σ")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .split(/\s+/).filter(Boolean).sort().join(" ");
+}
+function premiumProfilesForPhone(phone) {
+  const wanted = normalizePhone(phone);
+  if (!wanted) return [];
+  return db.prepare("SELECT * FROM premium_clients WHERE deleted=0").all()
+    .filter(row => normalizePhone(row.phone) === wanted);
+}
+function premiumBookingBelongsTo(client, booking, clientNames) {
+  if (!client || !booking) return false;
+  if (normalizePhone(booking.phone) !== normalizePhone(client.phone)) return false;
+  const names = clientNames || premiumClientNameKeys(client);
+  if (names.has(normalizeName(booking.name))) return true;
+  const profiles = premiumProfilesForPhone(client.phone);
+  if (profiles.length <= 1) return true;
+  const loose = premiumLooseName(booking.name);
+  const mine = [...names].map(premiumLooseName);
+  if (mine.includes(loose)) return true;
+  // μοιρασμένο τηλέφωνο: αν το όνομα δεν ταιριάζει με κανένα άλλο μέλος, πάει στο πρώτο μικρό όνομα που ταιριάζει
+  const others = profiles.filter(p => p.id !== client.id);
+  if (others.some(o => [...premiumClientNameKeys(o)].map(premiumLooseName).includes(loose))) return false;
+  const first = loose.split(" ");
+  return mine.some(n => n.split(" ").some(w => w.length > 2 && first.includes(w))) &&
+    !others.some(o => [...premiumClientNameKeys(o)].map(premiumLooseName).some(n => n.split(" ").some(w => w.length > 2 && first.includes(w))));
+}
+
 function premiumCustomerKey(name, phone) {
   return normalizeName(name) + "|" + normalizePhone(phone);
 }
@@ -2487,7 +2524,15 @@ function premiumCanonicalBookingName(phone, submittedName) {
     ORDER BY updated_at DESC, id DESC
   `).all().find(row => normalizePhone(row.phone) === wantedPhone);
 
-  return designated?.name || String(submittedName || "").trim();
+  if (designated?.name) return designated.name;
+  const profiles = premiumProfilesForPhone(phone);
+  if (profiles.length === 1) return profiles[0].name;
+  if (profiles.length > 1) {
+    const fake = { name: submittedName, phone };
+    const owner = profiles.find(p => premiumBookingBelongsTo(p, fake));
+    if (owner) return owner.name;
+  }
+  return String(submittedName || "").trim();
 }
 
 function premiumHashPassword(password) {
@@ -2568,10 +2613,7 @@ function premiumBookingUsage(client, subscription) {
     ORDER BY s.date, s.time
   `).all(start, end);
 
-  const active = activeCandidates.filter(b =>
-    normalizePhone(b.phone) === normalizePhone(client.phone) &&
-    clientNames.has(normalizeName(b.name))
-  );
+  const active = activeCandidates.filter(b => premiumBookingBelongsTo(client, b, clientNames));
 
   const cancelledCandidates = db.prepare(`
     SELECT
@@ -2588,10 +2630,7 @@ function premiumBookingUsage(client, subscription) {
     ORDER BY date, time
   `).all(start, end);
 
-  const cancelled = cancelledCandidates.filter(c =>
-    normalizePhone(c.phone) === normalizePhone(client.phone) &&
-    clientNames.has(normalizeName(c.name))
-  );
+  const cancelled = cancelledCandidates.filter(c => premiumBookingBelongsTo(client, c, clientNames));
 
   const excludedBookingIds = new Set(
     db.prepare(`
@@ -2675,10 +2714,7 @@ function premiumUpcomingBookings(client) {
   `).all();
 
   return rows
-    .filter(b =>
-      normalizePhone(b.phone) === normalizePhone(client.phone) &&
-      clientNames.has(normalizeName(b.name))
-    )
+    .filter(b => premiumBookingBelongsTo(client, b, clientNames))
     .filter(b => premiumAthensLocalToMs(b.date, b.time) > now)
     .map(b => {
       const appointmentMs = premiumAthensLocalToMs(b.date, b.time);
@@ -3409,8 +3445,7 @@ app.post("/api/premium/booking/cancel", premiumClientAuth, (req, res) => {
       }
 
       const sameClient =
-        normalizePhone(booking.phone) === normalizePhone(client.phone) &&
-        premiumClientNameKeys(client).has(normalizeName(booking.name));
+        premiumBookingBelongsTo(client, booking);
 
       if (!sameClient) {
         throw new Error("Δεν μπορείς να ακυρώσεις ραντεβού άλλου πελάτη.");
@@ -3650,6 +3685,21 @@ app.post("/api/premium/admin/clients/:id/password", premiumAdmin, (req,res) => {
     .run("CHANGE_PASSWORD","client",String(id),JSON.stringify({message}));
 
   res.json({ok:true,message});
+});
+
+app.post("/api/premium/admin/clients/:id/email", premiumAdmin, (req, res) => {
+  const id = Number(req.params.id);
+  const email = String(req.body?.email || "").trim();
+  if (email && !/^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(email)) return res.status(400).json({error:"Το email δεν είναι σωστό."});
+  const c = db.prepare("SELECT id,phone FROM premium_clients WHERE id=? AND deleted=0").get(id);
+  if (!c) return res.status(404).json({error:"Πελάτης δεν βρέθηκε."});
+  db.prepare("UPDATE premium_clients SET email=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").run(email || null, id);
+  try {
+    const pk = normalizePhone(c.phone);
+    if (email) db.prepare("INSERT INTO reminder_contacts(phone_key,email,email_off) VALUES(?,?,0) ON CONFLICT(phone_key) DO UPDATE SET email=excluded.email,email_off=0,updated_at=CURRENT_TIMESTAMP").run(pk, email);
+    else db.prepare("UPDATE reminder_contacts SET email=NULL WHERE phone_key=?").run(pk);
+  } catch (e) {}
+  res.json({ok:true});
 });
 
 app.post("/api/premium/admin/clients/:id/rename", premiumAdmin, (req,res) => {

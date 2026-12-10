@@ -721,6 +721,8 @@ async function openClient(id) {
         <label class="muted">Ονοματεπώνυμο</label>
         <input id="clientNameEdit" type="text" value="${esc(d.client.name)}" autocomplete="name">
         <button type="button" class="primary" id="renameBtn" style="margin-top:10px">ΑΠΟΘΗΚΕΥΣΗ ΟΝΟΜΑΤΟΣ</button>
+        <label class="field" style="margin-top:14px"><span>Email για υπενθυμίσεις</span><input id="clientEmailEdit" type="email" value="${esc(d.client.email || "")}" placeholder="π.χ. pelatis@gmail.com" autocomplete="off"></label>
+        <button type="button" class="primary" id="emailBtn" style="margin-top:10px">ΑΠΟΘΗΚΕΥΣΗ EMAIL</button>
         <button type="button" class="danger" id="deleteClientBtn" style="margin-top:10px">ΔΙΑΓΡΑΦΗ ΜΕΛΟΥΣ</button>
       </div>
 `;
@@ -746,6 +748,7 @@ async function openClient(id) {
       if (d.subscription) $("used").value = d.subscription.used ?? "";
     }
     $("renameBtn").onclick = () => renameClient(id);
+    $("emailBtn").onclick = () => saveClientEmail(id);
     $("deleteClientBtn").onclick = () => deleteClient(id);
     if ($("saveServiceTypeBtn")) $("saveServiceTypeBtn").onclick = () => saveServiceType(id);
     $("addAttendanceBtn").onclick = () => addManualAttendance(id);
@@ -836,6 +839,17 @@ async function fillProgramSelect() {
   $("programSelect").innerHTML = ps.map(p =>
     `<option value="${p.id}">${esc(p.name)} — ${p.days_per_week} ημέρες</option>`
   ).join("") || "<option value=''>Δεν υπάρχουν προγράμματα</option>";
+}
+
+async function saveClientEmail(id) {
+  try {
+    const email = $("clientEmailEdit").value.trim();
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new Error("Το email δεν είναι σωστό.");
+    await api("/api/premium/admin/clients/" + id + "/email", {method:"POST", body:JSON.stringify({email})});
+    showDetailOk(email ? "Το email αποθηκεύτηκε. Ο πελάτης θα λαμβάνει υπενθυμίσεις." : "Το email αφαιρέθηκε.");
+    await refresh();
+    await openClient(id);
+  } catch(e) { showDetailError(e.message); }
 }
 
 async function renameClient(id) {
