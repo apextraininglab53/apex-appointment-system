@@ -18,9 +18,12 @@
 .day-head h3{font-size:20px}
 .day-head .muted{font-size:13px}
 .slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.slot{background:var(--bg2);border:1px solid var(--edge);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.slot{min-width:0;background:var(--bg2);border:1px solid var(--edge);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
 .slot.booked{border-color:#24508f}
 .slot.full{border-color:#1e5a41}
+.slot .sm{white-space:normal;line-height:1.15}
+.person{min-width:0}
+.slot.closed{opacity:.6;border-style:dashed;border-color:#5a2230}
 .slot-top{display:flex;align-items:center;gap:12px}
 .slot-time{font-family:var(--head);font-size:30px;line-height:1;min-width:76px}
 .slot-top .grow{flex:1;min-width:0}
@@ -86,6 +89,7 @@
   <div class="tabs" role="tablist">
     <button type="button" class="tab active" data-tab="schedule">Πρόγραμμα</button>
     <button type="button" class="tab" data-tab="history">Ιστορικό</button>
+    <button type="button" class="tab" data-tab="settings">Εργαλεία</button>
   </div>
 
   <section id="tab-schedule">
@@ -104,8 +108,29 @@
         </div>
       </div>
     </div>
+    <div id="dayBar"></div>
     <div id="slotsOut"></div>
     <div class="updated" id="updated"></div>
+  </section>
+
+  <section id="tab-settings" class="hidden">
+    <div class="card">
+      <h3 style="margin-bottom:6px">Κλείσιμο ημέρας ή ώρας</h3>
+      <p class="muted" style="margin:0 0 14px;font-size:14px">Για αργίες, άδειες ή όταν λείπεις. Οι ώρες που κλείνεις δεν εμφανίζονται στο site και κανείς δεν μπορεί να τις κλείσει. Τα ραντεβού που υπάρχουν ήδη δεν σβήνονται.</p>
+      <div class="cols cols-4">
+        <label class="field"><span>Ημερομηνία</span><input id="clDate" type="date"></label>
+        <label class="field"><span>Ώρα (κενό = όλη η μέρα)</span><select id="clTime"><option value="">Όλη η μέρα</option></select></label>
+        <label class="field"><span>Λόγος (προαιρετικά)</span><input id="clReason" placeholder="π.χ. Αργία"></label>
+        <div class="field"><span>&nbsp;</span><button type="button" class="primary" id="clAdd">Κλείσιμο</button></div>
+      </div>
+      <h3 style="margin:20px 0 4px">Προγραμματισμένα κλεισίματα</h3>
+      <div id="clList"></div>
+    </div>
+    <div class="card">
+      <h3 style="margin-bottom:6px">Αντίγραφο ασφαλείας</h3>
+      <p class="muted" style="margin:0 0 14px;font-size:14px">Κατέβασε ένα αρχείο με όλες τις κρατήσεις, τα μέλη και τις συνδρομές. Κράτα το σε υπολογιστή, email ή Google Drive. Καλό είναι μία φορά την εβδομάδα. Ο server κρατάει επίσης μόνος του ένα αντίγραφο κάθε μέρα για τις τελευταίες 14 μέρες.</p>
+      <a class="btn primary" href="/api/admin/backup" id="backupBtn" download>Λήψη αντιγράφου</a>
+    </div>
   </section>
 
   <section id="tab-history" class="hidden">
@@ -178,7 +203,7 @@ const DAYS = ["Κυριακή","Δευτέρα","Τρίτη","Τετάρτη","�
 const DAYS_S = ["Κυρ","Δευ","Τρι","Τετ","Πεμ","Παρ","Σαβ"];
 const MONTHS = ["Ιαν","Φεβ","Μαρ","Απρ","Μαΐ","Ιουν","Ιουλ","Αυγ","Σεπ","Οκτ","Νοε","Δεκ"];
 
-const state = { slots:[], history:[], summary:null, day:"", service:"", status:"", hAction:"", hLimit:60, timer:null, busy:false };
+const state = { slots:[], history:[], closures:[], summary:null, day:"", service:"", status:"", hAction:"", hLimit:60, timer:null, busy:false };
 
 function esc(s){return String(s ?? "").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[m]));}
 function athensToday(){
@@ -252,9 +277,10 @@ async function refreshAll(silent){
   if(state.busy)return;state.busy=true;
   if(!silent)$("refreshBtn").innerHTML='<span class="spinner"></span>';
   try{
-    const [slots,history,summary]=await Promise.all([api("/api/admin/slots"),api("/api/admin/history"),api("/api/admin/summary")]);
-    state.slots=Array.isArray(slots)?slots:[];state.history=Array.isArray(history)?history:[];state.summary=summary||{};
-    renderStats();renderChips();renderSlots();renderHistory();
+    const [slots,history,summary,closures]=await Promise.all([api("/api/admin/slots"),api("/api/admin/history"),api("/api/admin/summary"),api("/api/admin/closures").catch(()=>[])]);
+    state.slots=Array.isArray(slots)?slots:[];state.history=Array.isArray(history)?history:[];state.summary=summary||{};state.closures=Array.isArray(closures)?closures:[];
+    renderStats();renderChips();renderSlots();renderHistory();renderClosures();
+    if(document.activeElement!==$("clTime"))fillClTimes();
     $("updated").textContent="Τελευταία ενημέρωση "+new Date().toLocaleTimeString("el-GR",{hour:"2-digit",minute:"2-digit"});
   }catch(e){
     if(e instanceof AuthError)onAuthLost();else if(!silent)toast(e.message,"err");
@@ -304,7 +330,18 @@ function filteredSlots(){
     return true;
   });
 }
+function dayClosure(d){return state.closures.find(c=>c.date===d&&!c.time);}
+function slotClosure(d,t){return state.closures.find(c=>c.date===d&&(!c.time||c.time===t));}
+function renderDayBar(){
+  const d=state.day;
+  if(!d||d==="all"||dow(d)===0){$("dayBar").innerHTML="";return;}
+  const c=dayClosure(d);
+  $("dayBar").innerHTML=c
+    ?`<div class="notice" style="display:flex;align-items:center;justify-content:space-between;gap:10px;border-color:#5a2230;background:var(--errbg)"><span><b>Η μέρα είναι κλειστή</b>${c.reason?` · ${esc(c.reason)}`:""}</span><button type="button" class="sm" data-unclose="${Number(c.id)}">Άνοιγμα ημέρας</button></div>`
+    :`<div style="display:flex;justify-content:flex-end;margin:0 0 10px"><button type="button" class="sm" data-closeday="${esc(d)}">Κλείσιμο όλης της ημέρας</button></div>`;
+}
 function renderSlots(){
+  renderDayBar();
   const rows=filteredSlots();
   if(!rows.length){
     $("slotsOut").innerHTML=`<div class="empty">${state.day&&state.day!=="all"&&dow(state.day)===0?"Κυριακή — κλειστά.":"Δεν υπάρχουν ώρες με αυτά τα φίλτρα."}</div>`;return;
@@ -322,7 +359,8 @@ function renderSlots(){
 }
 function slotCard(s){
   const n=s.bookings?.length||0, cap=s.capacity||1, full=s.remaining<=0;
-  const cls=full?"full":(n?"booked":"");
+  const cl=slotClosure(s.date,s.time);
+  const cls=(full?"full":(n?"booked":""))+(cl?" closed":"");
   const status=full?`<span class="tag ok">Πλήρες</span>`:(n?`<span class="tag blue">${n}/${cap}</span>`:`<span class="tag">Ελεύθερη</span>`);
   const people=(s.bookings||[]).map(b=>`<div class="person">
       <div class="grow"><b data-cust="${esc(b.name)}" data-phone="${esc(b.phone)}">${esc(b.name)}</b><a href="tel:${esc(digits(b.phone))}">${esc(b.phone)}</a></div>
@@ -332,11 +370,15 @@ function slotCard(s){
   return `<div class="slot ${cls}">
     <div class="slot-top">
       <div class="slot-time">${esc(s.time)}</div>
-      <div class="grow"><div><span class="tag ${s.service==="Mini Group"?"warn":""}">${svcShort(s.service)}</span>${status}</div>
+      <div class="grow"><div><span class="tag ${s.service==="Mini Group"?"warn":""}">${svcShort(s.service)}</span>${status}${cl?'<span class="tag err">Κλειστή</span>':""}</div>
       ${cap>1?`<div class="cap"><i style="width:${Math.min(100,n/cap*100)}%"></i></div>`:""}</div>
     </div>
     ${people?`<div class="people">${people}</div>`:""}
-    ${!full?`<button type="button" class="sm" data-book="${Number(s.id)}">+ Κράτηση για πελάτη</button>`:""}
+    <div style="display:flex;gap:8px">
+      ${!full?`<button type="button" class="sm" style="flex:1" data-book="${Number(s.id)}">+ Κράτηση για πελάτη</button>`:""}
+      ${cl?(cl.time?`<button type="button" class="sm" data-unclose="${Number(cl.id)}">Άνοιγμα ώρας</button>`:"")
+          :`<button type="button" class="sm ghost" data-closeslot="${esc(s.date)}|${esc(s.time)}">Κλείσιμο ώρας</button>`}
+    </div>
   </div>`;
 }
 
@@ -437,12 +479,39 @@ async function submitBook(e){
     toast(err.message,"err");
   }finally{$("bookSubmit").disabled=false;}
 }
+function renderClosures(){
+  const list=state.closures;
+  $("clList").innerHTML=list.map(c=>`<div class="row"><span><b>${esc(niceDate(c.date))}</b><br><small class="muted">${c.time?esc(c.time):"Όλη η μέρα"}${c.reason?" · "+esc(c.reason):""}</small></span>
+    <span><button type="button" class="sm" data-unclose="${Number(c.id)}">Άνοιγμα</button></span></div>`).join("")||`<div class="empty">Δεν υπάρχουν κλεισίματα.</div>`;
+}
+function fillClTimes(){
+  const d=$("clDate").value;
+  const times=[...new Set(state.slots.filter(s=>s.date===d).map(s=>s.time))].sort();
+  const prev=$("clTime").value;
+  $("clTime").innerHTML=`<option value="">Όλη η μέρα</option>`+times.map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join("");
+  if(prev&&times.includes(prev))$("clTime").value=prev;
+}
+async function addClosure(date,time,reason){
+  const booked=state.slots.filter(s=>s.date===date&&(!time||s.time===time)).reduce((a,s)=>a+(s.bookings?.length||0),0);
+  const what=time?`${niceDate(date)} στις ${time}`:`όλη την ${niceDate(date)}`;
+  const extra=booked?` Υπάρχουν ήδη ${booked} ραντεβού. Δεν σβήνονται· αν χρειάζεται, ακύρωσέ τα ξεχωριστά.`:"";
+  if(!(await ask(`Να κλείσει ${what};${extra}`,"Κλείσιμο","Κλείσιμο")))return;
+  try{
+    await api("/api/admin/closures",{method:"POST",body:JSON.stringify({date,time:time||"",reason:reason||""})});
+    toast("Έκλεισε.");await refreshAll(true);
+  }catch(e){if(e instanceof AuthError)return onAuthLost();toast(e.message,"err");}
+}
+async function removeClosure(id){
+  try{await api("/api/admin/closures/"+id,{method:"DELETE"});toast("Άνοιξε ξανά.");await refreshAll(true);}
+  catch(e){if(e instanceof AuthError)return onAuthLost();toast(e.message,"err");}
+}
 function closeAll(){document.querySelectorAll(".modal.show,.dialog.show").forEach(x=>x.classList.remove("show"));}
 
 function showTab(t){
   document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===t));
   $("tab-schedule").classList.toggle("hidden",t!=="schedule");
   $("tab-history").classList.toggle("hidden",t!=="history");
+  $("tab-settings").classList.toggle("hidden",t!=="settings");
 }
 function setSeg(segId,val){document.querySelectorAll("#"+segId+" button").forEach(b=>b.classList.toggle("active",b.dataset.v===val));}
 
@@ -471,7 +540,16 @@ document.addEventListener("DOMContentLoaded",async()=>{
     if(a==="cancel"){state.hAction="CANCELLED";setSeg("actionSeg","CANCELLED");showTab("history");renderHistory();}
   });
 
+  $("clDate").value=athensToday();
+  $("clDate").addEventListener("change",fillClTimes);
+  $("clAdd").onclick=()=>{const d=$("clDate").value;if(!d)return toast("Διάλεξε ημερομηνία.","err");addClosure(d,$("clTime").value,$("clReason").value.trim()).then(()=>{$("clReason").value="";});};
   document.body.addEventListener("click",e=>{
+    const cd=e.target.closest("[data-closeday]");
+    if(cd){addClosure(cd.dataset.closeday,"","");return;}
+    const cs=e.target.closest("[data-closeslot]");
+    if(cs){const [d,t]=cs.dataset.closeslot.split("|");addClosure(d,t,"");return;}
+    const uc=e.target.closest("[data-unclose]");
+    if(uc){removeClosure(Number(uc.dataset.unclose));return;}
     const cancel=e.target.closest("[data-cancel]");
     if(cancel){cancelBooking(Number(cancel.dataset.cancel),cancel.dataset.label||"",cancel);return;}
     const book=e.target.closest("[data-book]");

@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /admin.html
+Disallow: /admin-premium.html
+Disallow: /api/
+Disallow: /app
+
+Sitemap: https://www.apextraininglab.org/sitemap.xml

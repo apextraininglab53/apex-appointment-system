@@ -30,8 +30,117 @@ app.use(helmet({
   contentSecurityPolicy: false
 }));
 
+/* =========================================================
+   SETTINGS / SESSIONS ΣΤΗ ΒΑΣΗ
+   - Οι συνδέσεις μένουν μετά από επανεκκίνηση ή ενημέρωση.
+   - Αν δεν υπάρχει SESSION_SECRET, δημιουργείται ένα τυχαίο και κρατιέται.
+========================================================= */
+db.exec(`
+  CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS app_sessions (sid TEXT PRIMARY KEY, sess TEXT NOT NULL, expires INTEGER NOT NULL);
+  CREATE INDEX IF NOT EXISTS idx_app_sessions_expires ON app_sessions(expires);
+`);
+
+function getSessionSecret() {
+  if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET;
+  const row = db.prepare("SELECT value FROM app_settings WHERE key='session_secret'").get();
+  if (row) return row.value;
+  const value = crypto.randomBytes(48).toString("hex");
+  db.prepare("INSERT INTO app_settings(key,value) VALUES ('session_secret',?)").run(value);
+  return value;
+}
+
+class SQLiteSessionStore extends session.Store {
+  constructor() {
+    super();
+    this.getStmt = db.prepare("SELECT sess, expires FROM app_sessions WHERE sid=?");
+    this.setStmt = db.prepare("INSERT INTO app_sessions(sid,sess,expires) VALUES (?,?,?) ON CONFLICT(sid) DO UPDATE SET sess=excluded.sess, expires=excluded.expires");
+    this.delStmt = db.prepare("DELETE FROM app_sessions WHERE sid=?");
+    this.touchStmt = db.prepare("UPDATE app_sessions SET expires=? WHERE sid=?");
+    this.cleanStmt = db.prepare("DELETE FROM app_sessions WHERE expires < ?");
+    this.cleanStmt.run(Date.now());
+    setInterval(() => { try { this.cleanStmt.run(Date.now()); } catch (e) {} }, 60 * 60 * 1000).unref();
+  }
+  expiry(sess) {
+    const e = sess?.cookie?.expires ? new Date(sess.cookie.expires).getTime() : NaN;
+    return Number.isFinite(e) ? e : Date.now() + 1000 * 60 * 60 * 8;
+  }
+  get(sid, cb) {
+    try {
+      const row = this.getStmt.get(sid);
+      if (!row) return cb(null, null);
+      if (row.expires < Date.now()) { this.delStmt.run(sid); return cb(null, null); }
+      cb(null, JSON.parse(row.sess));
+    } catch (e) { cb(e); }
+  }
+  set(sid, sess, cb) {
+    try { this.setStmt.run(sid, JSON.stringify(sess), this.expiry(sess)); cb && cb(null); } catch (e) { cb && cb(e); }
+  }
+  destroy(sid, cb) {
+    try { this.delStmt.run(sid); cb && cb(null); } catch (e) { cb && cb(e); }
+  }
+  touch(sid, sess, cb) {
+    try { this.touchStmt.run(this.expiry(sess), sid); cb && cb(null); } catch (e) { cb && cb(e); }
+  }
+}
+
+/* =========================================================
+   ΠΡΟΣΤΑΣΙΑ ΑΠΟ ΜΑΝΤΕΜΑ ΚΩΔΙΚΩΝ
+   5 λάθος προσπάθειες μέσα σε 15 λεπτά → κλείδωμα έως 15 λεπτά.
+========================================================= */
+const LOGIN_MAX_FAILS = 5;
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const loginFails = new Map();
+
+function loginKey(req, scope) {
+  // Για τα μέλη μετράει και το κινητό, ώστε ένα λάθος να μην κλειδώνει όλους στο ίδιο Wi-Fi.
+  const extra = scope === "client" ? ":" + String(req.body?.phone || "").replace(/\D/g, "").slice(-10) : "";
+  return scope + ":" + (req.ip || "unknown") + extra;
+}
+function loginLockedFor(req, scope) {
+  const key = loginKey(req, scope);
+  const rec = loginFails.get(key);
+  if (!rec) return 0;
+  if (Date.now() - rec.first > LOGIN_WINDOW_MS) { loginFails.delete(key); return 0; }
+  return rec.count >= LOGIN_MAX_FAILS ? Math.max(1, Math.ceil((rec.first + LOGIN_WINDOW_MS - Date.now()) / 60000)) : 0;
+}
+function loginFailed(req, scope) {
+  const key = loginKey(req, scope);
+  const rec = loginFails.get(key);
+  if (!rec || Date.now() - rec.first > LOGIN_WINDOW_MS) loginFails.set(key, { count: 1, first: Date.now() });
+  else rec.count++;
+}
+function loginOk(req, scope) { loginFails.delete(loginKey(req, scope)); }
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, v] of loginFails) if (now - v.first > LOGIN_WINDOW_MS) loginFails.delete(k);
+}, 10 * 60 * 1000).unref();
+
+function loginGuard(scope) {
+  return (req, res, next) => {
+    const mins = loginLockedFor(req, scope);
+    if (mins) {
+      return res.status(429).json({ error: `Πολλές λάθος προσπάθειες. Δοκίμασε ξανά σε ${mins} λεπτά.` });
+    }
+    res.on("finish", () => {
+      if (res.statusCode === 401) loginFailed(req, scope);
+      else if (res.statusCode < 400) loginOk(req, scope);
+    });
+    next();
+  };
+}
+
+app.use("/api/premium/admin/login", loginGuard("admin"));
+app.use("/api/premium/auth/login", loginGuard("client"));
+// Αιτήματα με κωδικό admin στο header μετράνε κι αυτά.
+app.use("/api", (req, res, next) => {
+  if (!req.get("x-admin-password")) return next();
+  return loginGuard("admin")(req, res, next);
+});
+
 app.use(session({
-  secret: process.env.SESSION_SECRET || "CHANGE_THIS_SESSION_SECRET_IN_RAILWAY",
+  store: new SQLiteSessionStore(),
+  secret: getSessionSecret(),
   resave: false,
   saveUninitialized: false,
   proxy: true,
@@ -483,11 +592,30 @@ function isSlotInPast(
 /* Ώρες που έχουν αφαιρεθεί: Τρίτη & Πέμπτη 22:00-23:00, Σάββατο 14:00-15:00 */
 const BLOCKED_SLOTS = { 2: ["22:00"], 4: ["22:00"], 6: ["14:00"] };
 
+/* Κλεισίματα από τον Admin (αργίες, άδειες): ολόκληρη μέρα ή μία ώρα */
+db.exec(`
+  CREATE TABLE IF NOT EXISTS closures (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    date TEXT NOT NULL,
+    time TEXT,
+    reason TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+  );
+  CREATE INDEX IF NOT EXISTS idx_closures_date ON closures(date);
+`);
+const closureLookup = db.prepare("SELECT id FROM closures WHERE date = ? AND (time IS NULL OR time = ?) LIMIT 1");
+
+function isClosedByAdmin(date, time) {
+  return Boolean(closureLookup.get(String(date), String(time || "").slice(0, 5)));
+}
+
 function isBlockedSlot(date, time) {
   const d = new Date(String(date) + "T12:00:00");
   if (Number.isNaN(d.getTime())) return false;
-  return (BLOCKED_SLOTS[d.getDay()] || []).includes(String(time).slice(0, 5));
+  if ((BLOCKED_SLOTS[d.getDay()] || []).includes(String(time).slice(0, 5))) return true;
+  return isClosedByAdmin(date, time);
 }
+
 
 function isWithinBookingCutoff(date, time) {
   if (isBlockedSlot(date, time)) return true;
@@ -1419,6 +1547,8 @@ app.get(
         return {
 
           ...row,
+
+          closed: isClosedByAdmin(row.date, row.time),
 
           capacity,
 
@@ -3965,6 +4095,85 @@ app.post("/api/premium/admin/clients/:id/program", premiumAdmin, (req,res) => {
     .run("ASSIGN_PROGRAM","client",String(clientId),JSON.stringify({programId}));
   res.json({ok:true});
 });
+
+/* =========================================================
+   ADMIN - ΚΛΕΙΣΙΜΑΤΑ ΗΜΕΡΩΝ / ΩΡΩΝ
+========================================================= */
+app.get("/api/admin/closures", admin, (req, res) => {
+  const now = getAthensNowParts();
+  const today = `${now.year}-${now.month}-${now.day}`;
+  res.json(db.prepare("SELECT id, date, time, reason FROM closures WHERE date >= ? ORDER BY date, COALESCE(time,'')").all(today));
+});
+
+app.post("/api/admin/closures", admin, (req, res) => {
+  const date = String(req.body?.date || "").trim();
+  const timeRaw = String(req.body?.time || "").trim();
+  const time = timeRaw ? timeRaw.slice(0, 5) : null;
+  const reason = String(req.body?.reason || "").trim().slice(0, 120) || null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ error: "Λάθος ημερομηνία." });
+  if (time && !/^\d{2}:\d{2}$/.test(time)) return res.status(400).json({ error: "Λάθος ώρα." });
+  const exists = time
+    ? db.prepare("SELECT id FROM closures WHERE date=? AND (time IS NULL OR time=?)").get(date, time)
+    : db.prepare("SELECT id FROM closures WHERE date=? AND time IS NULL").get(date);
+  if (exists) return res.json({ ok: true, id: exists.id, existing: true });
+  if (!time) db.prepare("DELETE FROM closures WHERE date=? AND time IS NOT NULL").run(date);
+  const info = db.prepare("INSERT INTO closures(date,time,reason) VALUES (?,?,?)").run(date, time, reason);
+  const booked = db.prepare(`
+    SELECT COUNT(b.id) AS n FROM bookings b JOIN slots s ON s.id=b.slot_id
+    WHERE s.date=? AND (? IS NULL OR s.time=?)
+  `).get(date, time, time).n;
+  res.json({ ok: true, id: info.lastInsertRowid, existing_bookings: booked });
+});
+
+app.delete("/api/admin/closures/:id", admin, (req, res) => {
+  db.prepare("DELETE FROM closures WHERE id=?").run(Number(req.params.id));
+  res.json({ ok: true });
+});
+
+/* =========================================================
+   ADMIN - ΑΝΤΙΓΡΑΦΟ ΑΣΦΑΛΕΙΑΣ ΒΑΣΗΣ
+========================================================= */
+app.get("/api/admin/backup", admin, async (req, res) => {
+  const now = getAthensNowParts();
+  const stamp = `${now.year}-${now.month}-${now.day}_${now.hour}${now.minute}`;
+  const tmp = path.join(require("os").tmpdir(), `apex-backup-${Date.now()}.db`);
+  try {
+    await db.backup(tmp);
+    // Οι συνδέσεις δεν χρειάζονται στο αντίγραφο.
+    try {
+      const b = new Database(tmp);
+      b.exec("DELETE FROM app_sessions; VACUUM;");
+      b.close();
+    } catch (e) {}
+    res.set("Cache-Control", "no-store");
+    res.download(tmp, `apex-backup-${stamp}.db`, () => fs.unlink(tmp, () => {}));
+  } catch (e) {
+    fs.unlink(tmp, () => {});
+    res.status(500).json({ error: "Δεν ήταν δυνατή η δημιουργία αντιγράφου." });
+  }
+});
+
+/* =========================================================
+   ΑΥΤΟΜΑΤΟ ΗΜΕΡΗΣΙΟ ΑΝΤΙΓΡΑΦΟ (κρατάει τα 14 τελευταία)
+========================================================= */
+const BACKUP_DIR = path.join(DB_DIR, "backups");
+async function autoBackup() {
+  try {
+    fs.mkdirSync(BACKUP_DIR, { recursive: true });
+    const now = getAthensNowParts();
+    const file = path.join(BACKUP_DIR, `apex-${now.year}-${now.month}-${now.day}.db`);
+    if (!fs.existsSync(file)) {
+      await db.backup(file);
+      console.log("Auto backup:", file);
+    }
+    const files = fs.readdirSync(BACKUP_DIR).filter(f => /^apex-\d{4}-\d{2}-\d{2}\.db$/.test(f)).sort();
+    for (const f of files.slice(0, Math.max(0, files.length - 14))) fs.unlinkSync(path.join(BACKUP_DIR, f));
+  } catch (e) {
+    console.error("Auto backup failed:", e.message);
+  }
+}
+setTimeout(autoBackup, 30 * 1000).unref();
+setInterval(autoBackup, 6 * 60 * 60 * 1000).unref();
 
 /* ----- Premium pages ----- */
 

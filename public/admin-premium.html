@@ -13,7 +13,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Fira+Sans+Extra+Condensed:wght@600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/admin-ui.css?v=2">
 <style>
-.toolbar{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center}
+.toolbar{display:grid;grid-template-columns:1fr auto auto auto;gap:10px;align-items:center}
 .clients{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .client{display:flex;flex-direction:column;justify-content:center;gap:2px;padding:14px 16px;border:1px solid var(--edge);background:var(--bg2);border-radius:16px;cursor:pointer;min-height:84px;user-select:none}
 .client:hover{border-color:var(--blue-hi)}
@@ -54,7 +54,7 @@
 #detailMessage{position:sticky;top:76px;z-index:2}
 #pageError{display:none}
 @media(max-width:760px){
-  .toolbar{grid-template-columns:1fr 1fr}
+  .toolbar{grid-template-columns:1.4fr 1fr 1fr}
   .toolbar>input{grid-column:1/-1}
   .clients{grid-template-columns:1fr}
   .sub-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -104,6 +104,7 @@
       <input id="search" type="search" placeholder="Αναζήτηση: όνομα ή τηλέφωνο">
       <button type="button" class="primary" id="newClientBtn">+ Νέο μέλος</button>
       <button type="button" id="refreshClientsBtn">Ανανέωση</button>
+      <button type="button" id="exportBtn">Excel</button>
     </div>
   </div>
 
@@ -354,6 +355,27 @@ function updateCounts() {
   $("cntExpired").textContent = $("expiredMembers").querySelectorAll(".client").length;
 }
 
+function exportClients() {
+  const rows = Array.isArray(window.__allClients) ? window.__allClients : [];
+  if (!rows.length) return toast("Δεν υπάρχουν μέλη για εξαγωγή.", "err");
+  const head = ["Όνομα","Κινητό","Email","Υπηρεσία","Πακέτο","Χρήση","Υπόλοιπο","Έναρξη","Λήξη","Κατάσταση"];
+  const today = localToday();
+  const cell = v => { const t = String(v ?? ""); return /[";\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  const lines = rows.map(c => {
+    const sub = c.subscription || {};
+    const state = !c.subscription ? "Χωρίς συνδρομή" : (sub.end_date && String(sub.end_date) < today ? "Ληγμένη" : "Ενεργή");
+    return [c.name, c.phone, c.email, sub.service_type, sub.package_sessions, sub.used, sub.remaining, sub.start_date, sub.end_date, state].map(cell).join(";");
+  });
+  const csv = "\ufeff" + [head.join(";"), ...lines].join("\r\n");
+  const blob = new Blob([csv], {type: "text/csv;charset=utf-8"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `apex-meli-${today}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast("Το αρχείο κατέβηκε. Ανοίγει με Excel ή Google Sheets.");
+}
+
 async function createClient() {
   const name = $("ncName").value.trim();
   const phone = $("ncPhone").value.trim();
@@ -491,6 +513,7 @@ async function loadClients() {
     // Load the full customer list so that a search by one name never hides
     // the other customers that share the same mobile number.
     const allRows = await api("/api/premium/admin/clients");
+    window.__allClients = allRows;
     renderLowClients(allRows);
     renderSubscriptionLists(allRows);
     const groups = new Map();
@@ -1026,6 +1049,7 @@ document.addEventListener("DOMContentLoaded", () => {
   $("loginForm").addEventListener("submit", login);
   $("pwToggle").addEventListener("click", () => { const p = $("pw"); p.type = p.type === "password" ? "text" : "password"; $("pwToggle").textContent = p.type === "password" ? "Εμφάνιση" : "Απόκρυψη"; });
   $("logoutBtn").addEventListener("click", logout);
+  $("exportBtn").addEventListener("click", exportClients);
   document.querySelectorAll(".tabs .tab").forEach(b => b.addEventListener("click", () => showTab(b.dataset.tab)));
   $("stats").addEventListener("click", e => { const st = e.target.closest("[data-tab]"); if (st) showTab(st.dataset.tab); });
   $("newClientBtn").addEventListener("click", () => { $("newClientDialog").classList.add("show"); setTimeout(() => $("ncName").focus(), 50); });
