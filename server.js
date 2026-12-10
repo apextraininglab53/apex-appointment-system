@@ -2433,6 +2433,41 @@ const APEX_MAX_MSG = `Μπορείς να έχεις έως ${APEX_MAX_OPEN_BOOK
 const APEX_TRIAL_MSG = "Έχεις ήδη κάνει τη δοκιμαστική σου προπόνηση. Για νέα κράτηση χρειάζεται ενεργό πακέτο. Κάλεσε στο 694 382 0715.";
 const APEX_TERMS_MSG = "Για να κλείσεις ραντεβού πρέπει να αποδεχτείς τους όρους.";
 
+/* Λίστα πελατών για γρήγορη κράτηση από τον admin */
+app.get("/api/admin/contacts", admin, (req, res) => {
+  const map = new Map();
+  const put = (name, phone, extra) => {
+    const key = normalizePhone(phone || ""); if (!key || key.length < 10) return;
+    const cur = map.get(key) || { key, name: "", phone: String(phone || "").trim(), email: "", member: false, visits: 0, last: "", service: "" };
+    Object.assign(cur, extra(cur));
+    if (!cur.name && name) cur.name = String(name).trim();
+    map.set(key, cur);
+  };
+  try {
+    const today = premiumTodayString();
+    for (const c of db.prepare(`SELECT c.name,c.phone,c.email,
+        (SELECT ps.service_type FROM premium_subscriptions ps WHERE ps.client_id=c.id AND ps.active=1 AND ps.end_date>=? ORDER BY ps.end_date DESC LIMIT 1) AS pkg
+        FROM premium_clients c WHERE c.deleted=0`).all(today))
+      put(c.name, c.phone, () => ({ name: String(c.name || "").trim(), phone: String(c.phone || "").trim(), email: c.email || "", member: !!c.pkg, pkg: c.pkg || "" }));
+  } catch (e) {}
+  const rows = db.prepare(`SELECT name, phone, date, service FROM booking_history WHERE action='BOOKED'
+    UNION ALL SELECT b.name, b.phone, s.date, s.service FROM bookings b JOIN slots s ON s.id=b.slot_id
+    ORDER BY date DESC`).all();
+  const seen = new Set();
+  for (const r of rows) {
+    put(r.name, r.phone, cur => {
+      const k = normalizePhone(r.phone) + "|" + r.date + "|" + r.service;
+      const o = {};
+      if (!seen.has(k)) { seen.add(k); o.visits = cur.visits + 1; }
+      if (!cur.last || r.date > cur.last) { o.last = r.date; o.service = r.service; }
+      return o;
+    });
+  }
+  const blocked = new Set(db.prepare("SELECT phone_key FROM blocked_phones").all().map(r => r.phone_key));
+  const list = [...map.values()].map(c => ({ ...c, blocked: blocked.has(c.key) }))
+    .sort((a, b) => (b.member - a.member) || (b.last || "").localeCompare(a.last || "") || a.name.localeCompare(b.name, "el"));
+  res.json(list);
+});
 app.get("/api/terms", (req, res) => res.json({version: APEX_TERMS_VERSION, terms: APEX_TERMS}));
 
 // Μαύρη λίστα
