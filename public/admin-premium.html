@@ -608,7 +608,7 @@ async function openClient(id) {
     $("modal").classList.add("show");
 
     $("detail").innerHTML = `
-      <h2>${esc(d.client.name)}</h2>
+      <h2 style="display:flex;flex-wrap:wrap;align-items:center;gap:10px">${esc(d.client.name)}${d.subscription ? `<span class="pay-tag ${d.subscription.paid ? "paid" : "unpaid"}" style="margin:0;font-size:13px;padding:5px 12px;font-family:inherit;letter-spacing:.04em">${d.subscription.paid ? "ΠΛΗΡΩΜΕΝΟ" : "ΑΠΛΗΡΩΤΟ"}</span>` : ""}</h2>
       <p class="muted">${esc(d.client.phone)} ${esc(d.client.email || "")}</p>
       <div class="cols keep2" style="margin-bottom:14px">
         <a class="btn" href="tel:${esc(String(d.client.phone || "").replace(/\D/g, ""))}">Κλήση</a>
