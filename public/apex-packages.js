@@ -51,10 +51,12 @@
     else if (r.status === "LATE_CANCEL") { badge = r.counted ? "Αργή ακύρωση · χρεώθηκε" : "Αργή ακύρωση"; cls = "late"; }
     else if (r.status === "UPCOMING") { badge = "Προσεχές"; cls = "up"; }
     else if (r.status === "CANCELLED") { badge = "Ακυρώθηκε"; cls = "cx"; }
+    else if (manual && r.walk_in) { badge = r.counted ? "Ήρθε χωρίς ραντεβού" : "Ήρθε χωρίς ραντεβού · χωρίς χρέωση"; cls = r.counted ? "ok" : "no"; }
+    else if (manual) { badge = r.counted ? "Ήρθε · χρεώθηκε" : "Ήρθε · χωρίς χρέωση"; cls = r.counted ? "ok" : "no"; }
     else if (r.counted) { badge = "Χρεώθηκε"; cls = "ok"; }
     else { badge = "Δεν χρεώθηκε"; cls = "no"; }
     const meta = [];
-    if (manual) meta.push("Καταχωρήθηκε από το APEX (παρουσία)");
+    if (manual) meta.push(`Καταχωρήθηκε από το APEX${r.counted ? " · αφαιρέθηκε 1 προπόνηση" : ""}`);
     if (r.booked_at) meta.push(`Κλείστηκε ${stamp(r.booked_at)}${r.booked_by && who[r.booked_by] ? " " + who[r.booked_by] : ""}`);
     if ((r.status === "CANCELLED" || r.status === "LATE_CANCEL") && r.cancelled_at) {
       const h = Number(r.cancellation_hours_before);
@@ -87,6 +89,7 @@
     <span class="apk-chip ok">Χρεώθηκαν ${esc(p.used)} από ${esc(p.package_sessions)}</span>
     <span class="apk-chip">Υπόλοιπο ${esc(p.remaining)}</span>
     ${c.upcoming ? `<span class="apk-chip up">Προσεχή ${c.upcoming}</span>` : ""}
+    ${c.walk_in ? `<span class="apk-chip">Χωρίς ραντεβού ${c.walk_in}</span>` : ""}
     ${c.cancelled ? `<span class="apk-chip">Ακυρώσεις ${c.cancelled}</span>` : ""}
     ${c.no_show ? `<span class="apk-chip late">Δεν ήρθε ${c.no_show}</span>` : ""}
     ${c.late_cancel ? `<span class="apk-chip late">Αργές ακυρώσεις ${c.late_cancel}</span>` : ""}

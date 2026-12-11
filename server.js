@@ -3096,6 +3096,15 @@ function premiumUsage(clientId, subArg, endOverride) {
     };
   });
 
+  // Manual visit with no booking at the same date/time/service = walk-in.
+  manualRows.forEach(m => {
+    const hasBooking = bookingRows.some(b => b.source === "BOOKING" && b.date === m.date && (b.time || "") === m.time && b.service === m.service && b.status !== "CANCELLED");
+    m.walk_in = !hasBooking;
+    if (m.walk_in && !m.charge_removed) m.reason = "Ήρθε χωρίς ραντεβού — χρεώθηκε 1 προπόνηση.";
+    if (m.walk_in && m.charge_removed) m.reason = "Ήρθε χωρίς ραντεβού — η χρέωση αφαιρέθηκε.";
+    if (!m.walk_in && !m.charge_removed) m.reason = "Ήρθε στο ραντεβού — χρεώθηκε 1 προπόνηση.";
+  });
+
   const rows = mergedBookings.concat(manualRows).sort((a,b) => (`${b.date} ${b.time || ""}`).localeCompare(`${a.date} ${a.time || ""}`));
   const computedUsed = rows.filter(r => r.counted).length;
   const overridden = sub.sessions_used_override !== null && sub.sessions_used_override !== undefined;
@@ -3153,6 +3162,7 @@ function premiumPackagesHistory(clientId) {
         no_show: u.rows.filter(r => r.status === "NO_SHOW").length,
         late_cancel: u.rows.filter(r => r.status === "LATE_CANCEL").length,
         upcoming: u.rows.filter(r => r.status === "UPCOMING").length,
+        walk_in: u.rows.filter(r => r.source === "MANUAL_ATTENDANCE" && r.walk_in).length,
         not_charged: u.rows.filter(r => !r.counted && r.status !== "CANCELLED" && r.status !== "UPCOMING").length
       },
       rows: u.rows

@@ -70,7 +70,7 @@
   #detailMessage{top:68px}
 }
 </style>
-<script src="/apex-packages.js?v=3"></script>
+<script src="/apex-packages.js?v=4"></script>
 </head>
 <body>
 
@@ -801,7 +801,10 @@ async function openClient(id) {
             const [yy, mm, dd] = String(x.date || "").split("-");
             const dShow = dd ? `${dd}/${mm}/${yy}` : esc(x.date);
             const up = x.status === "UPCOMING";
-            const pill = x.counted
+            const wi = x.source === "MANUAL_ATTENDANCE" && x.walk_in;
+            const pill = wi
+              ? `<span style="display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:800;background:${x.counted ? "#0c2a1f" : "#1b2433"};color:${x.counted ? "#bff3d9" : "#9fb0c6"};border:1px solid ${x.counted ? "#1d5a41" : "#2a3a52"}">Ήρθε χωρίς ραντεβού</span>`
+              : x.counted
               ? '<span style="display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:800;background:#0c2a1f;color:#bff3d9;border:1px solid #1d5a41">Χρεώθηκε</span>'
               : up ? '<span style="display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:800;background:#10264a;color:#a9c6ff;border:1px solid #24508f">Κλεισμένο</span>'
               : '<span style="display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:800;background:#1b2433;color:#9fb0c6;border:1px solid #2a3a52">Δεν χρεώθηκε</span>';
