@@ -12,20 +12,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fira+Sans+Extra+Condensed:wght@600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/admin-ui.css?v=2">
+<script src="/apex-picker.js?v=2"></script>
 <style>
 #bookDialog .dialog-box{max-height:92vh;overflow-y:auto}
-.cl-list{display:flex;flex-direction:column;gap:6px;max-height:300px;overflow-y:auto;margin-bottom:14px;overscroll-behavior:contain}
-.cl-item{flex-shrink:0;display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 12px;border-radius:12px;border:1px solid var(--edge);background:var(--bg2);color:inherit;cursor:pointer;font:inherit;min-height:0}
-.cl-item:hover,.cl-item:focus-visible{border-color:var(--blue);background:#0f2440}
-.cl-item .av{flex:0 0 34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#0f2a55;color:#bcd3ff;font-weight:800;font-size:14px}
-.cl-item .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.cl-item .tx b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cl-item .tx small{color:var(--muted);font-size:12.5px}
-.cl-item .tag{margin:0}
-.cl-item.new{border-style:dashed;color:#bcd3ff}
-.cl-item.new .av{background:var(--blue);color:#fff}
-.cl-empty{color:var(--muted);font-size:13px;padding:6px 2px}
-.cl-chosen{display:flex;align-items:center;gap:10px;padding:12px;border-radius:14px;border:1px solid var(--blue);background:#0b1f3d;margin-bottom:16px}
+.cl-chosen{display:flex;align-items:center;gap:12px;padding:14px;border-radius:14px;border:1px solid var(--blue);background:#0b1f3d;margin-bottom:16px}
 .cl-chosen .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .cl-chosen .tx small{color:var(--soft);font-size:12.5px}
 .day-head{display:flex;align-items:baseline;gap:10px;margin:18px 0 10px}
@@ -181,7 +171,7 @@
       <h3 style="margin-bottom:6px">Μαύρη λίστα</h3>
       <p class="muted" style="margin:0 0 14px;font-size:14px">Τα κινητά εδώ δεν μπορούν να κλείσουν ραντεβού ούτε από το site ούτε από την εφαρμογή. Εσύ μπορείς ακόμα να τους κλείσεις ραντεβού από εδώ.</p>
       <div class="cols cols-3">
-        <label class="field"><span>Κινητό</span><input id="blPhone" type="tel" inputmode="tel" placeholder="69XXXXXXXX"></label>
+        <label class="field"><span>Κινητό <button type="button" class="sm" id="blPick" style="margin-left:6px;padding:2px 10px;min-height:0;font-size:12px">Από λίστα</button></span><input id="blPhone" type="tel" inputmode="tel" placeholder="69XXXXXXXX"></label>
         <label class="field"><span>Σημείωση (προαιρετικά)</span><input id="blNote" placeholder="π.χ. δεν ήρθε 3 φορές"></label>
         <div class="field"><span>&nbsp;</span><button type="button" class="primary" id="blAdd">Μπλοκάρισμα</button></div>
       </div>
@@ -234,10 +224,6 @@
   <form class="dialog-box" id="bookForm">
     <h3>Νέα κράτηση</h3>
     <p id="bookInfo"></p>
-    <div id="bPick">
-      <div class="field" style="margin-bottom:8px"><span>Πελάτης</span><input id="bSearch" type="search" autocomplete="off" placeholder="Γράψε όνομα ή κινητό"></div>
-      <div class="cl-list" id="bResults"></div>
-    </div>
     <div id="bChosen" class="cl-chosen hidden"></div>
     <div id="bFields" class="hidden">
       <div class="field" style="margin-bottom:10px"><span>Ονοματεπώνυμο</span><input id="bName" autocomplete="off"></div>
@@ -287,7 +273,7 @@ function fmtUTC(v){
   const d=new Date(s); if(isNaN(d))return v;
   return d.toLocaleString("el-GR",{timeZone:"Europe/Athens",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
 }
-function initials(n){return String(n||"?").trim().split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"?";}
+function initials(n){return String(n||"?").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"?";}
 function digits(p){return String(p||"").replace(/\D/g,"");}
 function svcShort(s){return s==="Mini Group"?"Mini Group":"Personal";}
 
@@ -313,7 +299,10 @@ async function api(url,opts={}){
 }
 
 /* ---------- Σύνδεση ---------- */
+let clientsFab=null;
 function showApp(on){
+  if(!clientsFab)clientsFab=apexPicker.fab({onAuth:()=>onAuthLost()});
+  clientsFab.show(on);document.body.style.paddingBottom=on?"96px":"";
   $("loginView").classList.toggle("hidden",on);
   $("appView").classList.toggle("hidden",!on);
   $("topActions").classList.toggle("hidden",!on);
@@ -573,60 +562,34 @@ document.addEventListener("click",e=>{
   const ns=e.target.closest("[data-ns]");if(ns){setNoShow(Number(ns.dataset.ns),ns.dataset.nsTo==="1");return;}
   const ub=e.target.closest("[data-unblock]");if(ub){api("/api/admin/blocked/"+encodeURIComponent(ub.dataset.unblock),{method:"DELETE"}).then(r=>{toast(r.message);loadBlocked();}).catch(err=>toast(err.message,"err"));}
 });
-let bookSlotId=null,contacts=null,contactsAt=0;
-async function loadContacts(force){
-  if(!force&&contacts&&Date.now()-contactsAt<60000)return contacts;
-  try{contacts=await api("/api/admin/contacts");contactsAt=Date.now();}catch(e){if(e instanceof AuthError)throw e;contacts=contacts||[];}
-  return contacts;
+let bookSlotId=null;
+function slotLabel(){const s=state.slots.find(x=>x.id===bookSlotId);return s?`${niceDate(s.date)} · ${s.time} · ${svcShort(s.service)}`:"";}
+function pickerForBook(){
+  apexPicker.open({title:"Νέα κράτηση",subtitle:slotLabel(),allowNew:true,onAuth:onAuthLost,
+    onPick:c=>showChosen(c),onNew:v=>showNew(v)});
 }
-const fold=t=>String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/ς/g,"σ");
-function initials(n){return String(n||"?").trim().split(/\s+/).slice(0,2).map(w=>w[0]||"").join("").toUpperCase()||"?";}
-function contactMeta(c){
-  const bits=[esc(c.phone)];
-  if(c.last)bits.push(`τελ. ${esc(shortDate(c.last))} ${c.service?svcShort(c.service):""}`.trim());
-  return bits.join(" · ");
-}
-function renderContacts(){
-  const q=$("bSearch").value.trim(),fq=fold(q),dq=digits(q);
-  const list=contacts||[];
-  const hits=(q?list.filter(c=>fold(c.name).includes(fq)||(dq.length>=3&&digits(c.phone).includes(dq))):list).slice(0,q?20:12);
-  const tags=c=>(c.blocked?'<span class="tag err">Μπλοκ.</span>':"")+(c.member?'<span class="tag blue">Πακέτο</span>':"");
-  let html=hits.map(c=>`<button type="button" class="cl-item" data-pick="${esc(c.key)}"><span class="av">${esc(initials(c.name))}</span><span class="tx"><b>${esc(c.name||"Χωρίς όνομα")}</b><small>${contactMeta(c)}</small></span>${tags(c)}</button>`).join("");
-  if(!hits.length)html=`<div class="cl-empty">${q?"Δεν βρέθηκε πελάτης με αυτά τα στοιχεία.":"Δεν υπάρχουν ακόμα πελάτες."}</div>`;
-  html+=`<button type="button" class="cl-item new" data-pick="__new"><span class="av">+</span><span class="tx"><b>Νέος πελάτης${q?` «${esc(q)}»`:""}</b><small>Συμπλήρωσε όνομα και κινητό</small></span></button>`;
-  $("bResults").innerHTML=html;
-}
-function showPick(){
-  $("bBack")?.remove();
-  $("bPick").classList.remove("hidden");$("bChosen").classList.add("hidden");$("bFields").classList.add("hidden");
-  $("bName").value="";$("bPhone").value="";renderContacts();setTimeout(()=>$("bSearch").focus(),50);
-}
-function pickContact(key){
-  if(key==="__new"){
-    const q=$("bSearch").value.trim();
-    $("bPick").classList.add("hidden");$("bChosen").classList.add("hidden");$("bFields").classList.remove("hidden");
-    const isPhone=!!q&&/^[\d\s+()-]+$/.test(q);
-    $("bName").value=isPhone?"":q;$("bPhone").value=isPhone?q:"";
-    if(!$("bBack"))$("bFields").insertAdjacentHTML("afterbegin",`<button type="button" class="sm" id="bBack" style="margin-bottom:12px">← Επιλογή από τη λίστα</button>`);
-    setTimeout(()=>(isPhone||!q?$("bName"):$("bPhone")).focus(),50);return;
-  }
-  const c=(contacts||[]).find(x=>x.key===key);if(!c)return;
+function initials(n){return String(n||"?").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().split(/\s+/).slice(0,2).map(w=>w[0]||"").join("").toUpperCase()||"?";}
+function showChosen(c){
   $("bName").value=c.name||"";$("bPhone").value=c.phone||"";
-  $("bPick").classList.add("hidden");$("bFields").classList.add("hidden");
-  $("bChosen").innerHTML=`<span style="flex:0 0 40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--blue);color:#fff;font-weight:800">${esc(initials(c.name))}</span><span class="tx"><b>${esc(c.name)}</b><small>${esc(c.phone)}${c.email?" · "+esc(c.email):""}</small><small>${c.member?`Πακέτο ${svcShort(c.pkg)}`:"Χωρίς ενεργό πακέτο"}${c.visits?` · ${c.visits} κρατήσεις`:""}${c.last?` · τελευταία ${esc(shortDate(c.last))}`:""}</small></span><button type="button" class="sm" id="bChange">Αλλαγή</button>`;
+  $("bFields").classList.add("hidden");$("bBack")?.remove();
+  $("bChosen").innerHTML=`<span style="flex:0 0 52px;height:52px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(150deg,#4d86f5,#1c4fc0);color:#fff;font:800 19px var(--head)">${esc(initials(c.name))}</span><span class="tx"><b style="font-size:17px">${esc(c.name)}</b><small>${esc(c.phone)}${c.email?" · "+esc(c.email):""}</small><small>${c.member?`Πακέτο ${svcShort(c.pkg)}`:"Χωρίς ενεργό πακέτο"}${c.visits?` · ${c.visits===1?"1 κράτηση":c.visits+" κρατήσεις"}`:""}</small></span><button type="button" class="sm" id="bChange">Αλλαγή</button>`;
   $("bChosen").classList.remove("hidden");
+  $("bookDialog").classList.add("show");
   if(c.blocked)toast("Προσοχή: αυτό το κινητό είναι στη μαύρη λίστα.","err");
 }
-async function openBook(id){
+function showNew(v){
+  $("bChosen").classList.add("hidden");$("bFields").classList.remove("hidden");
+  $("bName").value=v.name||"";$("bPhone").value=v.phone||"";
+  if(!$("bBack"))$("bFields").insertAdjacentHTML("afterbegin",`<button type="button" class="sm" id="bBack" style="margin-bottom:12px">← Επιλογή από τη λίστα</button>`);
+  $("bookDialog").classList.add("show");
+  setTimeout(()=>(v.name?$("bPhone"):$("bName")).focus(),60);
+}
+function openBook(id){
   const s=state.slots.find(x=>x.id===id);if(!s)return;
   bookSlotId=id;
-  $("bookInfo").textContent=`${niceDate(s.date)} · ${s.time} · ${svcShort(s.service)}`;
-  $("bSearch").value="";
-  showPick();
-  if(!contacts)$("bResults").innerHTML=`<div class="cl-empty">Φόρτωση πελατών...</div>`;
-  $("bookDialog").classList.add("show");
-  try{await loadContacts();}catch(e){if(e instanceof AuthError){closeAll();return onAuthLost();}}
-  renderContacts();
+  $("bookInfo").textContent=slotLabel();
+  $("bName").value="";$("bPhone").value="";
+  pickerForBook();
 }
 async function submitBook(e){
   e.preventDefault();
@@ -639,7 +602,7 @@ async function submitBook(e){
   try{
     await api("/api/book",{method:"POST",body:JSON.stringify({slot_id:bookSlotId,name,phone})});
     $("bookDialog").classList.remove("show");
-    toast("Η κράτηση καταχωρήθηκε.");contactsAt=0;
+    toast("Η κράτηση καταχωρήθηκε.");apexPicker.invalidate();
     await refreshAll(true);
   }catch(err){
     if(err instanceof AuthError){closeAll();return onAuthLost();}
@@ -782,12 +745,10 @@ document.addEventListener("DOMContentLoaded",async()=>{
   $("clAdd").onclick=()=>{const d=$("clDate").value;if(!d)return toast("Διάλεξε ημερομηνία.","err");addClosure(d,$("clTime").value,$("clReason").value.trim()).then(()=>{$("clReason").value="";});};
   $("blAdd").onclick=addBlocked;
   $("tmSend").onclick=sendTermsMail;
-  $("bSearch").addEventListener("input",renderContacts);
-  $("bSearch").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();const f=$("bResults").querySelector("[data-pick]");if(f)pickContact(f.dataset.pick);}});
   $("bookDialog").addEventListener("click",e=>{
-    const p=e.target.closest("[data-pick]");if(p){pickContact(p.dataset.pick);return;}
-    if(e.target.closest("#bChange")||e.target.closest("#bBack"))showPick();
+    if(e.target.closest("#bChange")||e.target.closest("#bBack")){$("bookDialog").classList.remove("show");pickerForBook();}
   });
+  $("blPick").onclick=()=>apexPicker.open({title:"Μαύρη λίστα",subtitle:"Διάλεξε τον πελάτη που θέλεις να μπλοκάρεις.",allowNew:false,onAuth:onAuthLost,onPick:c=>{$("blPhone").value=c.phone;if(!$("blNote").value)$("blNote").value=c.name;}});
   document.body.addEventListener("click",e=>{
     const cd=e.target.closest("[data-closeday]");
     if(cd){addClosure(cd.dataset.closeday,"","");return;}

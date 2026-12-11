@@ -11,6 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fira+Sans+Extra+Condensed:wght@600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="/apex-picker.js?v=2"></script>
 <link rel="stylesheet" href="/admin-ui.css?v=2">
 <style>
 .toolbar{display:grid;grid-template-columns:1fr auto auto auto;gap:10px;align-items:center}
@@ -274,6 +275,7 @@ function onAuthLost() {
   $("app").classList.add("hidden");
   $("login").classList.remove("hidden");
   $("logoutBtn").classList.add("hidden");
+  if (window.__clientsFab) window.__clientsFab.show(false);
   closeModal();
   $("err").textContent = "Η σύνδεση έληξε. Συνδέσου ξανά.";
   $("err").style.display = "block";
@@ -354,6 +356,11 @@ function enterApp() {
   $("login").classList.add("hidden");
   $("app").classList.remove("hidden");
   $("logoutBtn").classList.remove("hidden");
+  if (!window.__clientsFab) window.__clientsFab = apexPicker.fab({mode:"pick", subtitle:"Βρες πελάτη και άνοιξε την καρτέλα του.",
+    onPick: c => c.id ? openClient(c.id) : showError("Ο πελάτης δεν έχει ακόμα καρτέλα.")});
+  window.__clientsFab.show(true); document.body.style.paddingBottom = "96px";
+  const m = /client=(\d+)/.exec(location.hash);
+  if (m) { history.replaceState(null, "", location.pathname); setTimeout(() => openClient(Number(m[1])), 300); }
 }
 
 async function logout() {

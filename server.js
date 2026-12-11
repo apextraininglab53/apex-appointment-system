@@ -2445,10 +2445,10 @@ app.get("/api/admin/contacts", admin, (req, res) => {
   };
   try {
     const today = premiumTodayString();
-    for (const c of db.prepare(`SELECT c.name,c.phone,c.email,
+    for (const c of db.prepare(`SELECT c.id,c.name,c.phone,c.email,
         (SELECT ps.service_type FROM premium_subscriptions ps WHERE ps.client_id=c.id AND ps.active=1 AND ps.end_date>=? ORDER BY ps.end_date DESC LIMIT 1) AS pkg
         FROM premium_clients c WHERE c.deleted=0`).all(today))
-      put(c.name, c.phone, () => ({ name: String(c.name || "").trim(), phone: String(c.phone || "").trim(), email: c.email || "", member: !!c.pkg, pkg: c.pkg || "" }));
+      put(c.name, c.phone, () => ({ name: String(c.name || "").trim(), phone: String(c.phone || "").trim(), email: c.email || "", member: !!c.pkg, pkg: c.pkg || "", id: c.id }));
   } catch (e) {}
   const rows = db.prepare(`SELECT name, phone, date, service FROM booking_history WHERE action='BOOKED'
     UNION ALL SELECT b.name, b.phone, s.date, s.service FROM bookings b JOIN slots s ON s.id=b.slot_id
