@@ -191,7 +191,7 @@ details.rules[open] summary:after{transform:rotate(45deg)}
 @media(max-width:380px){.grid2{grid-template-columns:1fr}.slot-list{grid-template-columns:repeat(2,1fr)}.appointment{grid-template-columns:auto 1fr}.appointment .cancel-btn{grid-column:1/-1}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 </style>
-<script src="/apex-packages.js"></script>
+<script src="/apex-packages.js?v=3"></script>
 <script src="/apex-terms.js"></script>
 </head>
 <body>
@@ -459,6 +459,7 @@ function renderSubscription(d){
     <div class="tile">
       <div class="k">Υπόλοιπο συνεδριών</div>
       <div class="v">${rem}<small> / ${total}</small></div>
+      ${Number(s.reserved)>0?`<div class="k" style="margin-top:6px;text-transform:none;letter-spacing:0">Έχουν αφαιρεθεί ${Number(s.reserved)} ${Number(s.reserved)===1?"κλεισμένο ραντεβού":"κλεισμένα ραντεβού"}</div>`:""}
       <div class="bar" aria-label="Χρησιμοποιήθηκαν ${used} από ${total}"><i style="width:0" data-w="${pct}%"></i></div>
       <span class="badge ${isActive?(low?"warn":"ok"):"bad"}">${esc(low&&isActive?(rem<=2?"Λίγες συνεδρίες":"Λήγει σύντομα"):statusLabel(state))}</span>
     </div>

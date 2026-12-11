@@ -17,13 +17,15 @@
 .apk-list{border-top:1px solid #16304f;padding:4px 16px 8px}
 .apk-row{display:flex;justify-content:space-between;gap:12px;padding:12px 0;align-items:flex-start}
 .apk-row+.apk-row{border-top:1px solid rgba(22,48,79,.7)}
+.apk-row>div:first-child{flex:1;min-width:0}
 .apk-row b{display:block;font-size:14.5px;color:#fff}
 .apk-m{font-size:12.5px;color:#8ea2bb;margin-top:3px;line-height:1.45}
 .apk-b{white-space:nowrap;font-size:12px;font-weight:800;border-radius:999px;padding:5px 10px;flex:none}
 .apk-b.late{background:#3a1520;color:#ffc2cc}.apk-chip.late{background:#3a1520;color:#ffc2cc}
 .apk-ns{font:inherit;font-size:11.5px;font-weight:800;border-radius:999px;padding:5px 10px;margin-top:6px;cursor:pointer;border:1px solid #6b2433;background:transparent;color:#ffc2cc;white-space:nowrap}
 .apk-ns.on{border-color:#16304f;color:#9fb0c6}
-.apk-r{display:flex;flex-direction:column;align-items:flex-end;flex:none}
+.apk-r{display:flex;flex-direction:column;align-items:flex-end;flex:0 1 auto;max-width:46%}
+.apk-r .apk-b{white-space:normal;text-align:right;line-height:1.25}
 .apk-b.ok{background:#0c2a1f;color:#bff3d9}.apk-b.cx{background:#1b2433;color:#9fb0c6}.apk-b.up{background:#10264a;color:#a9c6ff}.apk-b.no{background:#2d2510;color:#ffd27a}
 .apk-empty{padding:12px 0;color:#8ea2bb;font-size:14px}
 .apk-note{font-size:12.5px;color:#8ea2bb;margin:0}

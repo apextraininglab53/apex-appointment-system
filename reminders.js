@@ -240,8 +240,9 @@ APEX Training Lab · Λεωφόρος Ικάρου 97, Ηράκλειο · 694 3
     if (left < -3) return null;                       // παλιές συνδρομές: καμία ειδοποίηση
     if (state.reason === "EXPIRED") return { kind: "expired", sub, left };
     if (state.reason === "DISABLED" || state.reason === "NOT_STARTED") return null;
-    if (state.reason === "SESSIONS_EXHAUSTED" || state.remaining <= 0) return { kind: "sessions0", sub, left };
-    if (state.remaining === 1) return { kind: "sessions1", sub, left };
+    const unused = state.unused ?? state.remaining;
+    if (state.reason === "SESSIONS_EXHAUSTED" || unused <= 0) return { kind: "sessions0", sub, left };
+    if (unused === 1) return { kind: "sessions1", sub, left };
     if (left >= 0 && left <= 3) return { kind: "expiring", sub, left };
     return null;
   }

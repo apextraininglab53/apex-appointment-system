@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fira+Sans+Extra+Condensed:wght@600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<script src="/apex-picker.js?v=2"></script>
+<script src="/apex-picker.js?v=3"></script>
 <link rel="stylesheet" href="/admin-ui.css?v=2">
 <style>
 .toolbar{display:grid;grid-template-columns:1fr auto auto auto;gap:10px;align-items:center}
@@ -70,7 +70,7 @@
   #detailMessage{top:68px}
 }
 </style>
-<script src="/apex-packages.js"></script>
+<script src="/apex-packages.js?v=3"></script>
 </head>
 <body>
 
@@ -690,7 +690,7 @@ async function openClient(id) {
         <h3>Συνδρομή</h3>
         ${d.subscription ? `
           <div class="sub-grid">
-            <div class="sub-box ${Number(d.subscription.remaining) <= 2 ? "low" : "hl"}"><small>Υπόλοιπο</small><b>${d.subscription.remaining}</b></div>
+            <div class="sub-box ${Number(d.subscription.remaining) <= 2 ? "low" : "hl"}"><small>Υπόλοιπο</small><b>${d.subscription.remaining}</b>${Number(d.subscription.reserved) > 0 ? `<small style="display:block;margin-top:4px;text-transform:none;letter-spacing:0">${d.subscription.reserved} ${Number(d.subscription.reserved) === 1 ? "κλεισμένο ραντεβού" : "κλεισμένα ραντεβού"}</small>` : ""}</div>
             <div class="sub-box"><small>Χρήση</small><b>${d.subscription.used} / ${d.subscription.package_sessions}</b></div>
             <div class="sub-box"><small>Λήξη</small><b>${esc(String(d.subscription.end_date || "").split("-").reverse().join("/"))}</b></div>
           </div>
@@ -797,30 +797,29 @@ async function openClient(id) {
         <h3>ΕΠΙΣΚΕΨΕΙΣ — ΔΙΑΣΤΑΥΡΩΣΗ</h3>
         <p class="muted">Αν μια προπόνηση έγινε αλλά δεν έχει περαστεί ως επίσκεψη, πάτησε <b>ΠΡΟΣΘΗΚΗ ΕΠΙΣΚΕΨΗΣ</b>. Η επίσκεψη θα μετρήσει κανονικά στη χρήση του πακέτου.</p>
         <div id="bookingHistoryList">
-          ${d.booking_history.map(x => `
-            <div class="row">
-              <span>
-                <b>${esc(x.date)} ${esc(x.time || "")}</b><br>
-                <small>${esc(x.service || "")}</small>
-              </span>
-              <span style="text-align:right">
-                ${x.counted ? "<b>ΧΡΕΩΘΗΚΕ</b>" : '<span class="muted">ΔΕΝ ΧΡΕΩΘΗΚΕ</span>'}
-                <br><small>${esc(x.reason || "")}</small>
-                ${x.source === "BOOKING" && x.counted ? `
-                  <br>
-                  <button type="button" class="removeBookingCharge" data-booking-id="${Number(x.booking_id)}" style="width:auto;margin-top:7px">ΑΦΑΙΡΕΣΗ ΧΡΕΩΣΗΣ</button>
-                ` : ""}
-                ${x.source === "BOOKING" && x.charge_removed ? `
-                  <br>
-                  <button type="button" class="restoreBookingCharge" data-booking-id="${Number(x.booking_id)}" style="width:auto;margin-top:7px">ΕΠΑΝΑΦΟΡΑ ΧΡΕΩΣΗΣ</button>
-                ` : ""}
-                ${!x.counted && x.source === "BOOKING" && !x.charge_removed ? `
-                  <br>
-                  <button type="button" class="addVisitFromBooking" data-date="${esc(x.date)}" data-time="${esc(x.time || "")}" data-service="${esc(x.service || "")}" style="width:auto;margin-top:7px">ΠΡΟΣΘΗΚΗ ΕΠΙΣΚΕΨΗΣ</button>
-                ` : ""}
-              </span>
-            </div>
-          `).join("") || "Δεν υπάρχουν."}
+          ${d.booking_history.map(x => {
+            const [yy, mm, dd] = String(x.date || "").split("-");
+            const dShow = dd ? `${dd}/${mm}/${yy}` : esc(x.date);
+            const up = x.status === "UPCOMING";
+            const pill = x.counted
+              ? '<span style="display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:800;background:#0c2a1f;color:#bff3d9;border:1px solid #1d5a41">Χρεώθηκε</span>'
+              : up ? '<span style="display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:800;background:#10264a;color:#a9c6ff;border:1px solid #24508f">Κλεισμένο</span>'
+              : '<span style="display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:800;background:#1b2433;color:#9fb0c6;border:1px solid #2a3a52">Δεν χρεώθηκε</span>';
+            return `
+            <div style="display:flex;gap:12px;align-items:flex-start;justify-content:space-between;padding:12px 0;border-top:1px solid rgba(22,48,79,.7)">
+              <div style="flex:1;min-width:0">
+                <b style="font-size:14.5px">${dShow}${x.time ? " · " + esc(x.time) : ""}</b>
+                <div class="muted" style="font-size:12.5px;margin-top:2px">${esc(x.service || "")}</div>
+                <div class="muted" style="font-size:12.5px;margin-top:4px;line-height:1.4">${esc(x.reason || "")}</div>
+              </div>
+              <div style="display:flex;flex-direction:column;align-items:flex-end;gap:7px;flex:none;max-width:50%">
+                ${pill}
+                ${x.source === "BOOKING" && x.counted ? `<button type="button" class="removeBookingCharge sm" data-booking-id="${Number(x.booking_id)}" style="width:auto">Αφαίρεση χρέωσης</button>` : ""}
+                ${x.source === "BOOKING" && x.charge_removed ? `<button type="button" class="restoreBookingCharge sm" data-booking-id="${Number(x.booking_id)}" style="width:auto">Επαναφορά χρέωσης</button>` : ""}
+                ${!x.counted && !up && x.source === "BOOKING" && !x.charge_removed ? `<button type="button" class="addVisitFromBooking sm" data-date="${esc(x.date)}" data-time="${esc(x.time || "")}" data-service="${esc(x.service || "")}" style="width:auto">Προσθήκη επίσκεψης</button>` : ""}
+              </div>
+            </div>`;
+          }).join("") || "Δεν υπάρχουν."}
         </div>
       </div>
 

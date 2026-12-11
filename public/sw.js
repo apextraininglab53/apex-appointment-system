@@ -1,5 +1,5 @@
 /* APEX service worker: γρήγορη φόρτωση, ποτέ cache στα API / προσωπικά δεδομένα */
-const VERSION = "apex-v5";
+const VERSION = "apex-v6";
 const CORE = ["/offline.html", "/assets/apex-mark.png", "/assets/apex-logo.png", "/icons/icon-192.png"];
 
 self.addEventListener("install", e => {

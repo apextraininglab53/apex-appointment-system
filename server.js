@@ -2898,7 +2898,7 @@ function premiumBookingUsage(client, subscription, endOverride) {
         booked_at: b.created_at, booked_by: premiumBookedBy(b.booking_id),
         status: "UPCOMING",
         counted: false,
-        reason: "Προσεχές ραντεβού."
+        reason: "Κλεισμένο ραντεβού — έχει ήδη αφαιρεθεί από το υπόλοιπο. Αν ακυρωθεί έως 3 ώρες πριν, επιστρέφει."
       });
     }
   }
@@ -3100,9 +3100,14 @@ function premiumUsage(clientId, subArg, endOverride) {
   const computedUsed = rows.filter(r => r.counted).length;
   const overridden = sub.sessions_used_override !== null && sub.sessions_used_override !== undefined;
   const used = overridden ? Math.max(0, Number(sub.sessions_used_override)) : computedUsed;
+  // Τα κλεισμένα (προσεχή) ραντεβού δεσμεύουν ήδη προπόνηση: το υπόλοιπο μειώνεται
+  // μόλις κλειστεί το ραντεβού και επιστρέφει αν ακυρωθεί εγκαίρως.
+  const reserved = rows.filter(r => r.status === "UPCOMING" &&
+    !manualRows.some(m => m.counted && m.date === r.date && m.time === (r.time || "") && m.service === r.service)).length;
   return {
     used,
-    remaining: Math.max(0, Number(sub.package_sessions || 0) - used),
+    reserved,
+    remaining: Math.max(0, Number(sub.package_sessions || 0) - used - reserved),
     rows,
     overridden
   };
@@ -3252,9 +3257,12 @@ function premiumState(clientId) {
   if (!client.active) return { active: false, reason: "DISABLED", remaining: usage.remaining, subscription: sub };
   if (todayString < sub.start_date) return { active: false, reason: "NOT_STARTED", remaining: usage.remaining, subscription: sub };
   if (todayString > sub.end_date) return { active: false, reason: "EXPIRED", remaining: usage.remaining, subscription: sub };
-  if (usage.remaining <= 0) return { active: false, reason: "SESSIONS_EXHAUSTED", remaining: 0, subscription: sub };
+  // Εξαντλήθηκε μόνο όταν έχουν γίνει όλες οι προπονήσεις. Αν απλώς είναι όλες
+  // κλεισμένες σε προσεχή ραντεβού, το μέλος μένει ενεργό (νέα κράτηση μπλοκάρεται από τη χωρητικότητα).
+  const unused = Math.max(0, Number(sub.package_sessions || 0) - usage.used);
+  if (unused <= 0) return { active: false, reason: "SESSIONS_EXHAUSTED", remaining: 0, unused: 0, subscription: sub };
 
-  return { active: true, reason: "ACTIVE", remaining: usage.remaining, subscription: sub };
+  return { active: true, reason: "ACTIVE", remaining: usage.remaining, reserved: usage.reserved, unused, subscription: sub };
 }
 
 // Auto-renewal: when a package expires by date, a new package of the same
@@ -3972,7 +3980,7 @@ app.get("/api/premium/admin/clients", premiumAdmin, (req, res) => {
     return {
       id:c.id,name:c.name,phone:c.phone,email:c.email,active:c.active,manual_name:Boolean(c.manual_name),
       duplicate: false,
-      subscription: sub ? {...sub,used:usage.used,remaining:usage.remaining} : null,
+      subscription: sub ? {...sub,used:usage.used,remaining:usage.remaining,reserved:usage.reserved||0} : null,
       state
     };
   }));
