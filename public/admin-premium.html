@@ -755,6 +755,7 @@ async function openClient(id) {
           <label class="field"><span>Ποσό € (προαιρετικά)</span><input id="renewAmount" type="text" inputmode="decimal" placeholder="π.χ. 60"></label>
           <label class="field"><span>Τρόπος</span><select id="renewMethod"><option value="">—</option><option>Μετρητά</option><option>Κάρτα</option><option>Τράπεζα</option><option>IRIS</option></select></label>
         </div>
+        <div id="renewHint" style="margin-top:12px;padding:12px 14px;border-radius:14px;border:1px solid #21426a;background:#0b1d33;font-size:13.5px;line-height:1.45;color:#c9d3df"></div>
         <button type="button" class="primary block" id="renewBtn" style="margin-top:12px">Ανανέωση</button>
       </div>
 
@@ -876,6 +877,30 @@ async function openClient(id) {
     if ($("saveServiceTypeBtn")) $("saveServiceTypeBtn").onclick = () => saveServiceType(id);
     $("addAttendanceBtn").onclick = () => addManualAttendance(id);
     $("renewBtn").onclick = () => renew(id);
+    const renewHint = () => {
+      const sd = $("sd").value, ed = $("ed").value, box = $("renewHint");
+      if (!box) return;
+      if (!sd || !ed) { box.style.display = "none"; return; }
+      box.style.display = "";
+      const f = x => String(x || "").split("-").reverse().join("/");
+      const over = (d.packages || []).filter(p => p.start_date <= ed && p.end_date >= sd);
+      const same = over.filter(p => !(p.start_date < sd && Number(p.used) >= Number(p.package_sessions)));
+      if (same.length) {
+        const p = same[0];
+        box.style.borderColor = "#8a6a1f"; box.style.background = "#241c0b";
+        box.innerHTML = `<b style="color:#ffd98a">Ίδιο πακέτο</b><br>Οι ημερομηνίες συμπίπτουν με το πακέτο ${f(p.start_date)} – ${f(p.end_date)}. Θα ενημερωθεί αυτό με τα νέα στοιχεία και δεν θα δημιουργηθεί δεύτερο. Οι επισκέψεις και οι πληρωμές μένουν.`;
+        $("renewBtn").textContent = "Ενημέρωση πακέτου";
+      } else {
+        box.style.borderColor = "#1d5a41"; box.style.background = "#0c2a1f";
+        box.innerHTML = over.length
+          ? `<b style="color:#bff3d9">Νέο πακέτο</b><br>Το προηγούμενο πακέτο έχει ολοκληρωθεί, οπότε θα κλείσει στις ${f(premiumPrevDay(sd))} και ξεκινά νέο από ${f(sd)}.`
+          : `<b style="color:#bff3d9">Νέο πακέτο</b><br>${f(sd)} – ${f(ed)}. Δεν συμπίπτει με άλλο πακέτο.`;
+        $("renewBtn").textContent = "Ανανέωση";
+      }
+    };
+    ["sd","ed"].forEach(k => { $(k).addEventListener("change", renewHint); $(k).addEventListener("input", renewHint); });
+    $("durQuick").addEventListener("click", () => setTimeout(renewHint, 0));
+    renewHint();
     $("termsMailBtn").onclick = async () => {
       if (!(await ask(`Να σταλούν οι όροι κράτησης με email στο ${d.client.name};`, "Όροι κράτησης", "Αποστολή"))) return;
       try { const r = await api("/api/admin/terms-email", {method:"POST", body:JSON.stringify({client_id:id})}); showOk(r.message); }
@@ -1148,12 +1173,13 @@ async function setPaid(clientId, sid, paid) {
   } catch(e) { showError(e.message); }
 }
 
+function premiumPrevDay(ymd) { const t = Date.parse(ymd + "T00:00:00Z") - 864e5; return new Date(t).toISOString().slice(0, 10); }
 async function renew(id) {
   try {
     const start = $("sd").value, end = $("ed").value, service_type = $("serviceType").value;
     if (!service_type) throw new Error("Επίλεξε Mini Group ή Personal Training.");
     if (!start || !end) throw new Error("Βάλε ημερομηνία έναρξης και λήξης.");
-    await api("/api/premium/admin/clients/" + id + "/subscription", {
+    const rr = await api("/api/premium/admin/clients/" + id + "/subscription", {
       method:"POST",
       body:JSON.stringify({
         package_sessions:Number($("ss").value),
@@ -1166,7 +1192,7 @@ async function renew(id) {
         paid_method:$("renewMethod").value
       })
     });
-    showOk("Η συνδρομή ανανεώθηκε.");
+    showOk(rr.message || "Η συνδρομή ανανεώθηκε.");
     await refresh();
     await openClient(id);
   } catch(e) { showError(e.message); }

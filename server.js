@@ -3351,6 +3351,78 @@ function premiumUndoAutoRenewals() {
 }
 premiumUndoAutoRenewals();
 
+/* ----- Packages: overlapping dates = the same package -----
+   If two packages of the same client overlap in dates they are merged into one
+   (the most recently saved one keeps its settings). Exception: a real early
+   renewal — the older package was already fully used before the newer one
+   started — is kept as a separate package and the older one is closed the day
+   before. A backup of every merged row is kept in premium_subscriptions_merged. */
+db.exec(`CREATE TABLE IF NOT EXISTS premium_subscriptions_merged (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, client_id INTEGER, merged_into INTEGER,
+  row_json TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`);
+function premiumNormalizePackages(clientId) {
+  const result = { merged: 0, trimmed: 0 };
+  for (let guard = 0; guard < 50; guard++) {
+    const subs = db.prepare("SELECT * FROM premium_subscriptions WHERE client_id=? ORDER BY start_date ASC, id ASC").all(clientId);
+    let changed = false;
+    for (let i = 0; i < subs.length && !changed; i++) {
+      for (let j = i + 1; j < subs.length && !changed; j++) {
+        const a = subs[i], b = subs[j];
+        if (!(b.start_date <= a.end_date && b.end_date >= a.start_date)) continue;
+        if (a.start_date < b.start_date) {
+          const dayBefore = premiumAddDays(b.start_date, -1);
+          let used = 0;
+          try { used = premiumUsage(clientId, a, dayBefore).used; } catch (e) {}
+          if (used >= Number(a.package_sessions || 0)) {
+            db.prepare("UPDATE premium_subscriptions SET end_date=? WHERE id=?").run(dayBefore, a.id);
+            db.prepare("INSERT INTO premium_subscription_events(subscription_id,event_type,details) VALUES(?,?,?)")
+              .run(a.id, "CLOSED_EARLY_RENEWAL", JSON.stringify({ old_end: a.end_date, new_end: dayBefore, next: b.id }));
+            result.trimmed++; changed = true; continue;
+          }
+        }
+        const keep = a.id > b.id ? a : b, drop = keep === a ? b : a;
+        const start = drop.start_date < keep.start_date ? drop.start_date : keep.start_date;
+        const takePay = !keep.paid && drop.paid;
+        db.prepare(`UPDATE premium_subscriptions SET start_date=?,
+            sessions_used_override=COALESCE(sessions_used_override,?),
+            paid=?, paid_at=?, paid_amount=?, paid_method=?,
+            active=CASE WHEN active=1 OR ?=1 THEN 1 ELSE 0 END WHERE id=?`)
+          .run(start, drop.sessions_used_override,
+            takePay ? 1 : keep.paid, takePay ? drop.paid_at : keep.paid_at,
+            takePay ? drop.paid_amount : keep.paid_amount, takePay ? drop.paid_method : keep.paid_method,
+            drop.active ? 1 : 0, keep.id);
+        db.prepare("INSERT INTO premium_subscriptions_merged(client_id,merged_into,row_json) VALUES(?,?,?)")
+          .run(clientId, keep.id, JSON.stringify(drop));
+        db.prepare("UPDATE premium_subscription_events SET subscription_id=? WHERE subscription_id=?").run(keep.id, drop.id);
+        try {
+          db.prepare("INSERT OR IGNORE INTO sub_alert_log(subscription_id,kind) SELECT ?,kind FROM sub_alert_log WHERE subscription_id=?").run(keep.id, drop.id);
+          db.prepare("DELETE FROM sub_alert_log WHERE subscription_id=?").run(drop.id);
+        } catch (e) {}
+        db.prepare("DELETE FROM premium_subscriptions WHERE id=?").run(drop.id);
+        db.prepare("INSERT INTO premium_subscription_events(subscription_id,event_type,details) VALUES(?,?,?)")
+          .run(keep.id, "MERGED_SAME_PACKAGE", JSON.stringify({ merged: drop.id, start, end: keep.end_date }));
+        db.prepare("INSERT INTO premium_audit(admin_action,target_type,target_id,details) VALUES(?,?,?,?)")
+          .run("MERGE_SAME_PACKAGE", "client", String(clientId), JSON.stringify({ keep: keep.id, merged: drop.id }));
+        result.merged++; changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+  // exactly one active package: the latest one
+  const act = db.prepare("SELECT id FROM premium_subscriptions WHERE client_id=? AND active=1 ORDER BY id DESC").all(clientId);
+  if (act.length > 1) db.prepare("UPDATE premium_subscriptions SET active=0 WHERE client_id=? AND active=1 AND id<>?").run(clientId, act[0].id);
+  return result;
+}
+function premiumNormalizeAllPackages() {
+  try {
+    const ids = db.prepare("SELECT DISTINCT client_id FROM premium_subscriptions").all().map(r => r.client_id);
+    let m = 0, t = 0;
+    db.transaction(() => { for (const id of ids) { const r = premiumNormalizePackages(id); m += r.merged; t += r.trimmed; } })();
+    if (m || t) console.log(`[packages] ενώθηκαν ${m}, έκλεισαν ${t} πακέτα με επικάλυψη`);
+  } catch (e) { console.error("[packages normalize]", e.message); }
+}
+setTimeout(premiumNormalizeAllPackages, 1500);
+
 function premiumAdmin(req, res, next) {
   const expected = process.env.ADMIN_PASSWORD || "CHANGE_ME";
   const headerPassword = req.get("x-admin-password");
@@ -4254,8 +4326,14 @@ app.post("/api/premium/admin/clients/:id/subscription", premiumAdmin, (req,res) 
     }
   });
   renewAll();
-
-  res.json({ok:true,renewed_profiles:targets.length});
+  let merged = 0, trimmed = 0;
+  db.transaction(() => { for (const t of targets) { const r = premiumNormalizePackages(t.id); merged += r.merged; trimmed += r.trimmed; } })();
+  const message = merged
+    ? "Οι ημερομηνίες συμπίπτουν με υπάρχον πακέτο, οπότε ενημερώθηκε το ίδιο πακέτο (δεν δημιουργήθηκε δεύτερο)."
+    : trimmed
+      ? "Δημιουργήθηκε νέο πακέτο. Το προηγούμενο είχε ολοκληρωθεί και έκλεισε την προηγούμενη μέρα."
+      : "Δημιουργήθηκε νέο πακέτο.";
+  res.json({ok:true,renewed_profiles:targets.length,merged,trimmed,message});
 });
 
 app.post("/api/premium/admin/clients/:id/subscription-type", premiumAdmin, (req,res) => {
@@ -4308,6 +4386,7 @@ app.post("/api/premium/admin/clients/:id/correct", premiumAdmin, (req,res) => {
 
   db.prepare("INSERT INTO premium_audit(admin_action,target_type,target_id,details) VALUES(?,?,?,?)")
     .run("CORRECT_SUBSCRIPTION","subscription",String(sub.id),JSON.stringify(req.body || {}));
+  if (start || end) db.transaction(() => premiumNormalizePackages(id))();
 
   res.json({ok:true});
 });
