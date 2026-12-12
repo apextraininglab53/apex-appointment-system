@@ -892,7 +892,7 @@ async function openClient(id) {
       if (same.length) {
         const p = same[0];
         box.style.borderColor = "#8a6a1f"; box.style.background = "#241c0b";
-        box.innerHTML = `<b style="color:#ffd98a">Ίδιο πακέτο</b><br>Οι ημερομηνίες συμπίπτουν με το πακέτο ${f(p.start_date)} – ${f(p.end_date)}. Θα ενημερωθεί αυτό με τα νέα στοιχεία και δεν θα δημιουργηθεί δεύτερο. Οι επισκέψεις και οι πληρωμές μένουν.`;
+        box.innerHTML = `<b style="color:#ffd98a">Ίδιο πακέτο</b><br>Οι ημερομηνίες συμπίπτουν με το πακέτο ${f(p.start_date)} – ${f(p.end_date)}. Θα ενημερωθεί αυτό με τα νέα στοιχεία (και τη νέα έναρξη ${f(sd)}) και δεν θα δημιουργηθεί δεύτερο. Μετράνε μόνο προπονήσεις από ${f(sd)} και μετά. Η πληρωμή μένει.`;
         $("renewBtn").textContent = "Ενημέρωση πακέτου";
       } else {
         box.style.borderColor = "#1d5a41"; box.style.background = "#0c2a1f";

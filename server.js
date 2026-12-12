@@ -3384,7 +3384,8 @@ function premiumNormalizePackages(clientId) {
           }
         }
         const keep = a.id > b.id ? a : b, drop = keep === a ? b : a;
-        const start = drop.start_date < keep.start_date ? drop.start_date : keep.start_date;
+        // The last saved package wins completely, including its start date.
+        const start = keep.start_date;
         const takePay = !keep.paid && drop.paid;
         db.prepare(`UPDATE premium_subscriptions SET start_date=?,
             sessions_used_override=COALESCE(sessions_used_override,?),
