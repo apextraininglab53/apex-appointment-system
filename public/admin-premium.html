@@ -70,7 +70,7 @@
   #detailMessage{top:68px}
 }
 </style>
-<script src="/apex-packages.js?v=4"></script>
+<script src="/apex-packages.js?v=5"></script>
 </head>
 <body>
 
@@ -690,7 +690,7 @@ async function openClient(id) {
         <h3>Συνδρομή</h3>
         ${d.subscription ? `
           <div class="sub-grid">
-            <div class="sub-box ${Number(d.subscription.remaining) <= 2 ? "low" : "hl"}"><small>Υπόλοιπο</small><b>${d.subscription.remaining}</b>${Number(d.subscription.reserved) > 0 ? `<small style="display:block;margin-top:4px;text-transform:none;letter-spacing:0">${d.subscription.reserved} ${Number(d.subscription.reserved) === 1 ? "κλεισμένο ραντεβού" : "κλεισμένα ραντεβού"}</small>` : ""}</div>
+            <div class="sub-box ${Number(d.subscription.remaining) <= 2 ? "low" : "hl"}"><small>Υπόλοιπο</small><b>${d.subscription.remaining}</b>${Number(d.subscription.reserved) > 0 ? `<small style="display:block;margin-top:4px;text-transform:none;letter-spacing:0">${d.subscription.reserved} ${Number(d.subscription.reserved) === 1 ? "κλεισμένο ραντεβού" : "κλεισμένα ραντεβού"}</small>` : ""}${Number(d.subscription.extra) > 0 ? `<small style="display:block;margin-top:4px;text-transform:none;letter-spacing:0;color:#ffb4b4;font-weight:800">Παραπάνω ${d.subscription.extra}</small>` : ""}</div>
             <div class="sub-box"><small>Χρήση</small><b>${d.subscription.used} / ${d.subscription.package_sessions}</b></div>
             <div class="sub-box"><small>Λήξη</small><b>${esc(String(d.subscription.end_date || "").split("-").reverse().join("/"))}</b></div>
           </div>
@@ -719,7 +719,7 @@ async function openClient(id) {
 
       <div class="card">
         <h3>ΠΡΟΣΘΗΚΗ ΕΠΙΣΚΕΨΗΣ ΧΩΡΙΣ BOOKING</h3>
-        <p class="muted">Για όταν ο πελάτης ήρθε χωρίς ραντεβού. Η ημερομηνία είναι υποχρεωτική και η παρουσία μετράει ως χρησιμοποιημένη συνεδρία. Μετράει μόνο αν είναι ίδια υπηρεσία με το πακέτο και μέσα στις ημερομηνίες του.</p>
+        <p class="muted">Για όταν ο πελάτης ήρθε χωρίς ραντεβού. Η ημερομηνία είναι υποχρεωτική και η παρουσία μετράει ως χρησιμοποιημένη συνεδρία. Μπαίνει στο πακέτο που καλύπτει την ημερομηνία, ακόμα κι αν βγαίνει παραπάνω από τις προπονήσεις του.</p>
         <div class="cols">
           <label class="field"><span>Ημερομηνία</span><input id="attendanceDate" type="date" required></label>
           <label class="field"><span>Ώρα (προαιρετικά)</span><input id="attendanceTime" type="time"></label>

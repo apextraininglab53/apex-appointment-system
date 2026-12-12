@@ -88,6 +88,7 @@
     ${payBadge(p, opts)}
     <span class="apk-chip ok">Χρεώθηκαν ${esc(p.used)} από ${esc(p.package_sessions)}</span>
     <span class="apk-chip">Υπόλοιπο ${esc(p.remaining)}</span>
+    ${p.extra ? `<span class="apk-chip late">Παραπάνω ${esc(p.extra)}</span>` : ""}
     ${c.upcoming ? `<span class="apk-chip up">Προσεχή ${c.upcoming}</span>` : ""}
     ${c.walk_in ? `<span class="apk-chip">Χωρίς ραντεβού ${c.walk_in}</span>` : ""}
     ${c.cancelled ? `<span class="apk-chip">Ακυρώσεις ${c.cancelled}</span>` : ""}

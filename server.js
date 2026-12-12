@@ -3031,12 +3031,13 @@ function premiumBookingCapacity(clientId) {
   if (!client || !sub) return {limit:0, used:0, reserved:0, bookable_remaining:0};
 
   const usage = premiumUsage(clientId);
-  const reserved = premiumUpcomingBookingCount(client);
+  const reserved = usage.reserved;
   const limit = Number(sub.package_sessions || 0);
   return {
     limit,
     used: usage.used,
     reserved,
+    extra: usage.extra,
     bookable_remaining: Math.max(0, limit - usage.used - reserved)
   };
 }
@@ -3065,7 +3066,8 @@ function premiumUsage(clientId, subArg, endOverride) {
     WHERE client_id=? AND active=1
   `).all(clientId).map(r => Number(r.attendance_id)));
 
-  const manualRows = manualRowsRaw.filter(r => !sub.service_type || r.service === sub.service_type).map(r => {
+  // Manual visits count by date in the package that covers them (any service).
+  const manualRows = manualRowsRaw.map(r => {
     const excluded = excludedManualIds.has(Number(r.id));
     // Manual entries represent an actual visit and are charged immediately,
     // even when entered after the client has already left.
@@ -3120,6 +3122,7 @@ function premiumUsage(clientId, subArg, endOverride) {
     used,
     reserved,
     remaining: Math.max(0, Number(sub.package_sessions || 0) - used - reserved),
+    extra: Math.max(0, used + reserved - Number(sub.package_sessions || 0)),
     rows,
     overridden
   };
@@ -3158,6 +3161,7 @@ function premiumPackagesHistory(clientId) {
       paid_method: sub.paid_method || null,
       used: u.used,
       remaining: u.remaining,
+      extra: u.extra,
       overridden: u.overridden,
       counts: {
         charged: u.rows.filter(r => r.counted).length,
@@ -4480,11 +4484,11 @@ app.post("/api/premium/admin/clients/:id/manual-attendance", premiumAdmin, (req,
 
   if (!client) return res.status(404).json({error:"Πελάτης δεν βρέθηκε."});
 
-  const curSub = premiumSubscription(id);
-  if (curSub && curSub.service_type && curSub.service_type !== service)
-    return res.status(400).json({error:`Το πακέτο του πελάτη είναι ${curSub.service_type}. Η επίσκεψη ${service} δεν μετράει σε αυτό το πακέτο.`});
-  if (curSub && (date < curSub.start_date || date > curSub.end_date))
-    return res.status(400).json({error:`Η ημερομηνία είναι εκτός πακέτου (${curSub.start_date.split("-").reverse().join("/")} – ${curSub.end_date.split("-").reverse().join("/")}). Δεν θα μετρούσε.`});
+  // The visit goes to the package whose dates cover it (even an older one),
+  // and counts even if it goes over the package sessions.
+  const coverPkg = premiumPackagesHistory(id).find(p => date >= p.start_date && date <= (p.period_end || p.end_date));
+  if (!coverPkg)
+    return res.status(400).json({error:"Δεν υπάρχει πακέτο που να καλύπτει αυτή την ημερομηνία. Φτιάξε πρώτα πακέτο με αυτές τις ημερομηνίες."});
 
   const duplicate = db.prepare(`
     SELECT id
@@ -4513,7 +4517,7 @@ app.post("/api/premium/admin/clients/:id/manual-attendance", premiumAdmin, (req,
 
   // If an admin has set a manual usage override, keep it in sync too.
   // A matching already-charged booking is not charged a second time.
-  const currentSub = premiumSubscription(id);
+  const currentSub = db.prepare("SELECT * FROM premium_subscriptions WHERE id=?").get(coverPkg.id);
   if (currentSub && currentSub.sessions_used_override !== null && currentSub.sessions_used_override !== undefined && !matchingChargedBooking) {
     db.prepare("UPDATE premium_subscriptions SET sessions_used_override=? WHERE id=?").run(
       Math.max(0, Number(currentSub.sessions_used_override) + 1), currentSub.id
@@ -4530,14 +4534,17 @@ app.post("/api/premium/admin/clients/:id/manual-attendance", premiumAdmin, (req,
     JSON.stringify({date,time,service,notes})
   );
 
+  const pkgAfter = premiumPackagesHistory(id).find(p => p.id === coverPkg.id) || coverPkg;
   const usage = premiumUsage(id);
+  const dmyS = x => String(x || "").split("-").reverse().join("/");
 
   res.json({
     ok:true,
     id:Number(info.lastInsertRowid),
     used:usage.used,
     remaining:usage.remaining,
-    message:`Η προπόνηση της ${client.name} καταχωρήθηκε.`
+    package_id: coverPkg.id,
+    message:`Η προπόνηση της ${client.name} καταχωρήθηκε στο πακέτο ${dmyS(coverPkg.start_date)} – ${dmyS(coverPkg.end_date)}${pkgAfter.extra ? ` (παραπάνω από το πακέτο: ${pkgAfter.extra})` : ""}.`
   });
 });
 
