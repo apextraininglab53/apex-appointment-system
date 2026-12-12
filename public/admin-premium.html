@@ -719,7 +719,7 @@ async function openClient(id) {
 
       <div class="card">
         <h3>ΠΡΟΣΘΗΚΗ ΕΠΙΣΚΕΨΗΣ ΧΩΡΙΣ BOOKING</h3>
-        <p class="muted">Για όταν ο πελάτης ήρθε χωρίς ραντεβού. Η ημερομηνία είναι υποχρεωτική και η παρουσία μετράει ως χρησιμοποιημένη συνεδρία.</p>
+        <p class="muted">Για όταν ο πελάτης ήρθε χωρίς ραντεβού. Η ημερομηνία είναι υποχρεωτική και η παρουσία μετράει ως χρησιμοποιημένη συνεδρία. Μετράει μόνο αν είναι ίδια υπηρεσία με το πακέτο και μέσα στις ημερομηνίες του.</p>
         <div class="cols">
           <label class="field"><span>Ημερομηνία</span><input id="attendanceDate" type="date" required></label>
           <label class="field"><span>Ώρα (προαιρετικά)</span><input id="attendanceTime" type="time"></label>
@@ -876,6 +876,10 @@ async function openClient(id) {
     $("deleteClientBtn").onclick = () => deleteClient(id);
     if ($("saveServiceTypeBtn")) $("saveServiceTypeBtn").onclick = () => saveServiceType(id);
     $("addAttendanceBtn").onclick = () => addManualAttendance(id);
+    if (d.subscription && d.subscription.service_type) {
+      $("attendanceService").value = d.subscription.service_type === "Personal Training" ? "Personal" : "Mini Group";
+      if (!$("attendanceDate").value) $("attendanceDate").value = localToday();
+    }
     $("renewBtn").onclick = () => renew(id);
     const renewHint = () => {
       const sd = $("sd").value, ed = $("ed").value, box = $("renewHint");

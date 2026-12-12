@@ -2821,7 +2821,10 @@ function premiumBookingUsage(client, subscription, endOverride) {
     ORDER BY s.date, s.time
   `).all(start, end);
 
-  const active = activeCandidates.filter(b => premiumBookingBelongsTo(client, b, clientNames));
+  // A package counts only its own service (Mini Group package -> Mini Group rows).
+  const pkgService = subscription.service_type || null;
+  const sameService = r => !pkgService || r.service === pkgService;
+  const active = activeCandidates.filter(b => sameService(b) && premiumBookingBelongsTo(client, b, clientNames));
 
   const cancelledCandidates = db.prepare(`
     SELECT
@@ -2840,7 +2843,7 @@ function premiumBookingUsage(client, subscription, endOverride) {
     ORDER BY date, time
   `).all(start, end);
 
-  const cancelled = cancelledCandidates.filter(c => premiumBookingBelongsTo(client, c, clientNames));
+  const cancelled = cancelledCandidates.filter(c => sameService(c) && premiumBookingBelongsTo(client, c, clientNames));
 
   const excludedBookingIds = new Set(
     db.prepare(`
@@ -3062,7 +3065,7 @@ function premiumUsage(clientId, subArg, endOverride) {
     WHERE client_id=? AND active=1
   `).all(clientId).map(r => Number(r.attendance_id)));
 
-  const manualRows = manualRowsRaw.map(r => {
+  const manualRows = manualRowsRaw.filter(r => !sub.service_type || r.service === sub.service_type).map(r => {
     const excluded = excludedManualIds.has(Number(r.id));
     // Manual entries represent an actual visit and are charged immediately,
     // even when entered after the client has already left.
@@ -4475,6 +4478,12 @@ app.post("/api/premium/admin/clients/:id/manual-attendance", premiumAdmin, (req,
   ).get(id);
 
   if (!client) return res.status(404).json({error:"Πελάτης δεν βρέθηκε."});
+
+  const curSub = premiumSubscription(id);
+  if (curSub && curSub.service_type && curSub.service_type !== service)
+    return res.status(400).json({error:`Το πακέτο του πελάτη είναι ${curSub.service_type}. Η επίσκεψη ${service} δεν μετράει σε αυτό το πακέτο.`});
+  if (curSub && (date < curSub.start_date || date > curSub.end_date))
+    return res.status(400).json({error:`Η ημερομηνία είναι εκτός πακέτου (${curSub.start_date.split("-").reverse().join("/")} – ${curSub.end_date.split("-").reverse().join("/")}). Δεν θα μετρούσε.`});
 
   const duplicate = db.prepare(`
     SELECT id
