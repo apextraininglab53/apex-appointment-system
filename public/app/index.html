@@ -191,9 +191,9 @@ details.rules[open] summary:after{transform:rotate(45deg)}
 @media(max-width:380px){.grid2{grid-template-columns:1fr}.slot-list{grid-template-columns:repeat(2,1fr)}.appointment{grid-template-columns:auto 1fr}.appointment .cancel-btn{grid-column:1/-1}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 </style>
-<script src="/apex-packages.js?v=6"></script>
+<script src="/apex-packages.js?v=7"></script>
 <script src="/apex-loyalty.js?v=1"></script>
-<script src="/apex-terms.js"></script>
+<script src="/apex-terms.js?v=2"></script>
 </head>
 <body>
 <div class="wrap">
@@ -281,6 +281,11 @@ details.rules[open] summary:after{transform:rotate(45deg)}
       <li>Σε περίπτωση μη εμφάνισης ισχύουν οι κανόνες χρέωσης του πακέτου.</li>
       <li>Παρακαλούμε να τηρείται η ώρα του ραντεβού και οι κανόνες του χώρου.</li>
       <li>Στους χώρους προπόνησης δεν επιτρέπονται παπούτσια.</li>
+      <li>Το πακέτο κλείνει με τη λήξη της ημερομηνίας του ή μόλις ολοκληρωθούν οι προπονήσεις του, όποιο έρθει πρώτο. Μετά δεν γίνονται κρατήσεις μέχρι την ανανέωση.</li>
+      <li>Σε κάθε πακέτο ισχύουν έως 2 ακυρώσεις χωρίς χρέωση. Από την 3η ακύρωση και μετά η προπόνηση χρεώνεται.</li>
+      <li>2 μη εμφανίσεις μέσα σε 30 ημέρες κλειδώνουν την online κράτηση μέχρι να επικοινωνήσεις με το APEX.</li>
+      <li>Αν το πακέτο δεν εξοφληθεί μέσα σε 3 ημέρες από την έναρξή του, η online κράτηση κλειδώνει μέχρι την πληρωμή.</li>
+      <li><b>Οι κανόνες δεν αλλάζουν ούτε με μήνυμα ούτε με τηλέφωνο.</b></li>
     </ul>
   </details>
 
@@ -344,7 +349,7 @@ async function api(url,options={}){
   }catch(e){throw new Error("Δεν υπάρχει σύνδεση στο internet. Δοκίμασε ξανά.");}
   const data=await r.json().catch(()=>({}));
   if(r.status===401&&!url.includes("/auth/login"))throw new AuthError(data.error||"Η σύνδεση έληξε. Συνδέσου ξανά.");
-  if(!r.ok)throw new Error(data.error||"Παρουσιάστηκε σφάλμα.");
+  if(!r.ok){const er=new Error(data.error||"Παρουσιάστηκε σφάλμα.");er.reason=data.reason;throw er;}
   return data;
 }
 function esc(s){return String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[m]));}
@@ -433,11 +438,20 @@ function renderUpcoming(rows){
 async function cancelAppointment(bookingId){
   if(!bookingId)return;
   const b=(lastData?.upcoming_bookings||[]).find(x=>Number(x.booking_id)===Number(bookingId));
-  const ok=await confirmBox("Ακύρωση ραντεβού",b?`${b.time}`:"",b?`${prettyDate(b.date)} · ${b.service}. Θέλεις σίγουρα να το ακυρώσεις;`:"Θέλεις σίγουρα να ακυρώσεις αυτό το ραντεβού;","Ναι, ακύρωση",true);
+  const left=Number(lastData?.subscription?.free_cancels_left);
+  const note=Number.isFinite(left)?(left>0?` Σου ${left===1?"μένει 1 ακύρωση":"μένουν "+left+" ακυρώσεις"} χωρίς χρέωση σε αυτό το πακέτο.`:" Έχεις ήδη 2 ακυρώσεις σε αυτό το πακέτο — αυτή θα χρεωθεί."):"";
+  const ok=await confirmBox("Ακύρωση ραντεβού",b?`${b.time}`:"",(b?`${prettyDate(b.date)} · ${b.service}. Θέλεις σίγουρα να το ακυρώσεις;`:"Θέλεις σίγουρα να ακυρώσεις αυτό το ραντεβού;")+note,"Ναι, ακύρωση",true);
   if(!ok)return;
+  const send=extra=>api("/api/premium/booking/cancel",{method:"POST",body:JSON.stringify({booking_id:bookingId,...extra})});
   try{
-    await api("/api/premium/booking/cancel",{method:"POST",body:JSON.stringify({booking_id:bookingId})});
-    toast("Το ραντεβού ακυρώθηκε");
+    let r;
+    try{r=await send({confirm_charge:Number.isFinite(left)&&left<=0});}
+    catch(e){
+      if(e.reason!=="CANCEL_LIMIT")throw e;
+      if(!(await confirmBox("Η ακύρωση θα χρεωθεί",b?`${b.time}`:"",e.message+" Θέλεις να συνεχίσεις;","Ακύρωση με χρέωση",true)))return;
+      r=await send({confirm_charge:true});
+    }
+    toast(r.charged?"Ακυρώθηκε — η προπόνηση χρεώθηκε":"Το ραντεβού ακυρώθηκε");
   }catch(e){
     if(e instanceof AuthError)return showLogin(e.message);
     toast(e.message,true);
@@ -557,6 +571,14 @@ function setupBooking(d){
   pkgStart=sub.start_date&&sub.start_date>athensToday()?sub.start_date:"";
   pkgEnd=sub.end_date||"";
   const sd=x=>String(x||"").split("-").reverse().join("/");
+  if(sub.booking_lock){
+    access.textContent=sub.booking_lock;
+    access.className="access bad";
+    $("bookingControls").classList.add("hidden");
+    date.disabled=true;$("bookingService").disabled=true;
+    $("slotList").innerHTML="";
+    return;
+  }
   if(sub.limit!=null&&Number(sub.bookable_remaining)<=0){
     access.textContent=`Έχεις ήδη κλείσει όλες τις προπονήσεις του πακέτου σου (${sub.limit}). Αν ακυρώσεις κάποιο ραντεβού έως 3 ώρες πριν, η προπόνηση επιστρέφει. Για περισσότερες χρειάζεται ανανέωση.`;
     access.className="access bad";
@@ -566,7 +588,7 @@ function setupBooking(d){
     return;
   }
   if(pkgEnd&&pkgEnd<date.max)date.max=pkgEnd;
-  access.textContent=`Διάλεξε ημέρα και ώρα. Μπορείς να κλείσεις ακόμα ${Number(sub.bookable_remaining??0)} ${Number(sub.bookable_remaining)===1?"προπόνηση":"προπονήσεις"}${pkgEnd?` έως ${sd(pkgEnd)}`:""}.`;
+  access.textContent=`Διάλεξε ημέρα και ώρα. Μπορείς να κλείσεις ακόμα ${Number(sub.bookable_remaining??0)} ${Number(sub.bookable_remaining)===1?"προπόνηση":"προπονήσεις"}${pkgEnd?` έως ${sd(pkgEnd)}`:""}.${sub.free_cancels_left!=null?` Ακυρώσεις χωρίς χρέωση: ${Number(sub.free_cancels_left)} από ${Number(sub.free_cancels||2)}.`:""}`;
   access.className="access";
   $("bookingControls").classList.remove("hidden");
   date.disabled=false;$("bookingService").disabled=false;

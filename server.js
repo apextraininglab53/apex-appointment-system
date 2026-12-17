@@ -2380,14 +2380,24 @@ function premiumSetHistoryActor(actor) {
    ΠΡΟΣΤΑΣΙΑ: όροι, μαύρη λίστα, «Δεν ήρθε», αργή ακύρωση,
    όριο ανοιχτών ραντεβού, μία δοκιμαστική ανά κινητό.
 ========================================================= */
-const APEX_TERMS_VERSION = "2026-12b";
+const APEX_TERMS_VERSION = "2026-12c";
 const APEX_TERMS = [
   "Ακύρωση έως 3 ώρες πριν από την προπόνηση. Αργότερη ακύρωση ή μη εμφάνιση χρεώνεται ως κανονική προπόνηση.",
   "Προσέλευση το αργότερο 5 λεπτά πριν από την ώρα του ραντεβού.",
   "Σε περίπτωση καθυστέρησης, το ραντεβού μεταφέρεται σε άλλη ελεύθερη ώρα της ίδιας ημέρας, εφόσον είναι εφικτό. Αν δεν είναι, το ραντεβού χάνεται και χρεώνεται.",
   "Τα ραντεβού τελειώνουν αυστηρά στην προκαθορισμένη ώρα, ακόμα κι αν υπάρξει καθυστέρηση.",
-  "Διατηρούμε τον χώρο καθαρό: ό,τι χρησιμοποιείται επιστρέφεται στη θέση του και καθαρίζεται μετά τη χρήση."
+  "Διατηρούμε τον χώρο καθαρό: ό,τι χρησιμοποιείται επιστρέφεται στη θέση του και καθαρίζεται μετά τη χρήση.",
+  "Το πακέτο κλείνει με τη λήξη της ημερομηνίας του ή μόλις ολοκληρωθούν οι προπονήσεις του, όποιο έρθει πρώτο. Μετά δεν γίνονται κρατήσεις μέχρι την ανανέωση.",
+  "Σε κάθε πακέτο ισχύουν έως 2 ακυρώσεις χωρίς χρέωση. Από την 3η ακύρωση και μετά η προπόνηση χρεώνεται.",
+  "2 μη εμφανίσεις («Δεν ήρθε») μέσα σε 30 ημέρες κλειδώνουν την online κράτηση μέχρι να επικοινωνήσεις με το APEX.",
+  "Αν το πακέτο δεν εξοφληθεί μέσα σε 3 ημέρες από την έναρξή του, η online κράτηση κλειδώνει μέχρι την πληρωμή.",
+  "Οι παραπάνω κανόνες δεν αλλάζουν ούτε με μήνυμα ούτε με τηλέφωνο."
 ];
+const APEX_FREE_CANCELS = 2;
+const APEX_CANCEL_RULE_FROM = "2026-12-17 15:00:00"; // UTC // μετράνε μόνο ακυρώσεις μετά την εφαρμογή του κανόνα
+const APEX_NOSHOW_BLOCK = 2, APEX_NOSHOW_DAYS = 30;
+const APEX_UNPAID_DAYS = 3;
+
 const APEX_MAX_OPEN_BOOKINGS = 3;
 app.locals.apexTerms = { version: APEX_TERMS_VERSION, list: APEX_TERMS };
 db.exec(`
@@ -2508,6 +2518,13 @@ app.post("/api/admin/bookings/:id/noshow", admin, (req, res) => {
   if (on) db.prepare("INSERT OR IGNORE INTO booking_noshow(booking_id) VALUES(?)").run(id);
   else db.prepare("DELETE FROM booking_noshow WHERE booking_id=?").run(id);
   try { db.prepare("INSERT INTO premium_audit(admin_action,target_type,target_id,details) VALUES(?,?,?,?)").run(on ? "NO_SHOW" : "NO_SHOW_UNDO", "booking", String(id), JSON.stringify({reason: apexAdminReason(req) || null})); } catch (e) {}
+  const excused = req.body?.excused === true || req.body?.excused === 1;
+  let autoBlocked = null;
+  if (on && !excused) {
+    const ph = db.prepare("SELECT phone FROM bookings WHERE id=?").get(id)?.phone;
+    try { autoBlocked = apexNoShowAutoBlock(ph); } catch (e) {}
+  }
+  if (autoBlocked) return res.json({ok:true, auto_blocked:true, message:`Σημειώθηκε «Δεν ήρθε». Είναι το ${autoBlocked}ο σε 30 ημέρες — η online κράτηση μπλοκαρίστηκε αυτόματα.`});
   res.json({ok:true, message: on ? "Σημειώθηκε «Δεν ήρθε». Η προπόνηση χρεώνεται." : "Αφαιρέθηκε το «Δεν ήρθε»."});
 });
 
@@ -2950,8 +2967,11 @@ function premiumBookingUsage(client, subscription, endOverride) {
       late_cancel: Number(c.late_charge) === 1,
       cancellation_hours_before: Number.isFinite(hoursBefore) ? Number(hoursBefore.toFixed(2)) : null,
       cancel_reason: c.cancel_reason || "",
+      over_limit_cancel: /^Πάνω από/.test(String(c.cancel_reason || "")),
       admin_reason: excludedBookingIds.has(Number(c.booking_id)) ? exclusionReason.get(Number(c.booking_id)) || "" : (c.cancel_reason || ""),
-      reason: (Number(c.late_charge) === 1
+      reason: /^Πάνω από/.test(String(c.cancel_reason || ""))
+        ? (excludedBookingIds.has(Number(c.booking_id)) ? "Ακύρωση πάνω από το όριο — χωρίς χρέωση." + why(c.booking_id) : `Ακύρωση πάνω από το όριο των ${APEX_FREE_CANCELS} στο πακέτο — χρεώνεται.`)
+        : (Number(c.late_charge) === 1
         ? (excludedBookingIds.has(Number(c.booking_id)) ? "Αργή ακύρωση — χωρίς χρέωση." + why(c.booking_id) : "Αργή ακύρωση (κάτω από 3 ώρες) — χρεώνεται.")
         : "Το ραντεβού ακυρώθηκε — δεν χρεώνεται.") + (c.cancel_reason ? ` Αιτιολογία ακύρωσης: ${c.cancel_reason}` : "")
     });
@@ -3057,10 +3077,48 @@ function premiumUpcomingBookingCount(client) {
 
 // Κράτηση μέλους: μόνο μέσα στις ημερομηνίες του πακέτου και μέχρι τον αριθμό
 // προπονήσεων (ολοκληρωμένες + ήδη κλεισμένες). Ο admin δεν περιορίζεται.
+function apexAddDaysYmd(ymd, n) {
+  return new Date(Date.parse(String(ymd).slice(0, 10) + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+}
+// Δωρεάν ακυρώσεις πελάτη που έχουν γίνει μέσα στο τρέχον πακέτο.
+function apexFreeCancelsUsed(clientId, subArg) {
+  const client = db.prepare("SELECT * FROM premium_clients WHERE id=?").get(clientId);
+  const sub = subArg || premiumSubscription(clientId);
+  if (!client || !sub) return 0;
+  const rows = db.prepare(`SELECT booking_id,name,phone,date,time,service,actor,late_charge FROM booking_history
+    WHERE action='CANCELLED' AND date BETWEEN ? AND ? AND created_at >= ?`).all(sub.start_date, sub.end_date, APEX_CANCEL_RULE_FROM);
+  return rows.filter(r => r.actor !== "admin" && Number(r.late_charge) !== 1 && premiumBookingBelongsTo(client, r)).length;
+}
+// Κλείδωμα online κράτησης: απλήρωτο πακέτο πάνω από 3 ημέρες.
+function apexMemberLock(clientId, subArg) {
+  const sub = subArg || premiumSubscription(clientId);
+  if (!sub || sub.paid) return null;
+  const from = [sub.start_date, String(sub.created_at || "").slice(0, 10)].filter(Boolean).sort().pop();
+  const due = apexAddDaysYmd(from, APEX_UNPAID_DAYS);
+  if (premiumTodayString() > due) return "Η online κράτηση κλείδωσε γιατί το πακέτο σου δεν έχει εξοφληθεί (προθεσμία 3 ημέρες από την έναρξη). Μόλις γίνει η πληρωμή ανοίγει ξανά.";
+  return null;
+}
+// 2 «Δεν ήρθε» (με χρέωση) μέσα σε 30 ημέρες -> αυτόματο μπλοκάρισμα online κράτησης.
+function apexNoShowAutoBlock(phone) {
+  const k = normalizePhone(phone);
+  if (!k || k.length < 10) return null;
+  const since = apexAddDaysYmd(premiumTodayString(), -APEX_NOSHOW_DAYS);
+  const excluded = new Set(db.prepare("SELECT booking_id FROM premium_booking_charge_exclusions WHERE active=1").all().map(r => Number(r.booking_id)));
+  const rows = db.prepare(`SELECT b.id, b.phone, s.date FROM booking_noshow n JOIN bookings b ON b.id=n.booking_id JOIN slots s ON s.id=b.slot_id WHERE s.date >= ?`).all(since)
+    .filter(r => normalizePhone(r.phone) === k && !excluded.has(Number(r.id)));
+  if (rows.length < APEX_NOSHOW_BLOCK) return null;
+  if (db.prepare("SELECT 1 FROM blocked_phones WHERE phone_key=?").get(k)) return null;
+  const dates = rows.map(r => String(r.date)).sort().map(x => x.split("-").reverse().join("/")).join(", ");
+  db.prepare("INSERT OR REPLACE INTO blocked_phones(phone_key,phone,note) VALUES(?,?,?)").run(k, String(phone).trim(), `Αυτόματο: ${rows.length} «Δεν ήρθε» σε 30 ημέρες (${dates})`.slice(0, 200));
+  return rows.length;
+}
+
 function apexMemberBookingGuard(clientId, slotDate) {
   const sub = premiumSubscription(clientId);
   if (!sub) return null;
   const dmy = x => String(x || "").split("-").reverse().join("/");
+  const lock = apexMemberLock(clientId, sub);
+  if (lock) return lock;
   const state = premiumState(clientId);
   if (!state.active) {
     if (state.reason === "EXPIRED") return "Η κράτηση δεν ολοκληρώθηκε. Το πακέτο σου έχει λήξει.";
@@ -3093,7 +3151,10 @@ function premiumBookingCapacity(clientId) {
     used: usage.used,
     reserved,
     extra: usage.extra,
-    bookable_remaining: Math.max(0, limit - usage.used - reserved)
+    bookable_remaining: Math.max(0, limit - usage.used - reserved),
+    free_cancels: APEX_FREE_CANCELS,
+    free_cancels_left: Math.max(0, APEX_FREE_CANCELS - apexFreeCancelsUsed(clientId, sub)),
+    booking_lock: apexMemberLock(clientId, sub) || (apexIsBlocked(client.phone) ? "Η online κράτηση είναι κλειδωμένη. Επικοινώνησε με το APEX στο 694 382 0715." : null)
   };
 }
 function premiumSubscription(clientId) {
@@ -3979,6 +4040,12 @@ app.post("/api/premium/booking/cancel", premiumClientAuth, (req, res) => {
       if (!Number.isFinite(hoursBefore) || hoursBefore <= 3) {
         throw new Error("Η ακύρωση επιτρέπεται μόνο μέχρι 3 ώρες πριν από την προπόνηση. Για αλλαγή μετά το όριο, επικοινώνησε με το APEX.");
       }
+      const overLimit = apexFreeCancelsUsed(client.id) >= APEX_FREE_CANCELS;
+      const confirmCharge = req.body?.confirm_charge === true || req.body?.confirm_charge === 1 || req.body?.confirm_charge === "1";
+      if (overLimit && !confirmCharge) {
+        const e = new Error(`Έχεις ήδη κάνει ${APEX_FREE_CANCELS} ακυρώσεις σε αυτό το πακέτο. Αν ακυρώσεις και αυτό, η προπόνηση θα χρεωθεί.`);
+        e.code = "CANCEL_LIMIT"; throw e;
+      }
 
       db.prepare(`
         INSERT INTO booking_history
@@ -3993,7 +4060,7 @@ app.post("/api/premium/booking/cancel", premiumClientAuth, (req, res) => {
         booking.service
       );
       premiumSetHistoryActor('client');
-
+      if (overLimit) db.prepare("UPDATE booking_history SET late_charge=1, cancel_reason=? WHERE id=(SELECT MAX(id) FROM booking_history)").run(`Πάνω από ${APEX_FREE_CANCELS} ακυρώσεις στο πακέτο — χρεώνεται.`);
       db.prepare("DELETE FROM bookings WHERE id=?").run(booking.booking_id);
 
       return {
@@ -4001,19 +4068,21 @@ app.post("/api/premium/booking/cancel", premiumClientAuth, (req, res) => {
         date: booking.date,
         time: booking.time,
         service: booking.service,
-        hours_before: Number(hoursBefore.toFixed(2))
+        hours_before: Number(hoursBefore.toFixed(2)),
+        charged: overLimit
       };
     });
 
     const result = transaction();
     return res.json({
       ok: true,
-      message: "Το ραντεβού ακυρώθηκε επιτυχώς.",
+      message: result.charged ? "Το ραντεβού ακυρώθηκε και χρεώθηκε (πάνω από 2 ακυρώσεις στο πακέτο)." : "Το ραντεβού ακυρώθηκε επιτυχώς.",
       ...result
     });
   } catch (error) {
     return res.status(409).json({
-      error: error.message || "Δεν ήταν δυνατή η ακύρωση."
+      error: error.message || "Δεν ήταν δυνατή η ακύρωση.",
+      reason: error.code || undefined
     });
   }
 });

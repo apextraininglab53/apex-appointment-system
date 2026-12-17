@@ -70,7 +70,7 @@
   #detailMessage{top:68px}
 }
 </style>
-<script src="/apex-packages.js?v=6"></script>
+<script src="/apex-packages.js?v=7"></script>
 <script src="/apex-loyalty.js?v=1"></script>
 <script src="/apex-reason.js?v=1"></script>
 </head>
@@ -722,6 +722,8 @@ async function openClient(id) {
           ${payBoxHtml(d.subscription, d.client)}
           <div class="row"><span>Πακέτο</span><b>${d.subscription.package_sessions} · ${esc(d.subscription.service_type || "Δεν έχει οριστεί")}</b></div>
           <div class="row"><span>Έναρξη</span><b>${esc(String(d.subscription.start_date || "").split("-").reverse().join("/"))}</b></div>
+          <div class="row"><span>Ακυρώσεις χωρίς χρέωση</span><b style="color:${Number(d.subscription.free_cancels_left) > 0 ? "inherit" : "#ffb4b4"}">${Number(d.subscription.free_cancels_left ?? 2)} από ${Number(d.subscription.free_cancels || 2)} απομένουν</b></div>
+          ${d.subscription.booking_lock ? `<div class="notice" style="margin-top:10px;border-color:#5a2230;background:#2a0f17;color:#ffd0d0"><b>${esc(d.subscription.booking_lock)}</b>${/κλειδωμένη\. Επικοινώνησε/.test(d.subscription.booking_lock) ? `<br><small>Ξεμπλοκάρισμα από την Μαύρη λίστα.</small>` : ""}</div>` : ""}
         ` : "Δεν υπάρχει ενεργή συνδρομή."}
       </div>
 
@@ -959,7 +961,7 @@ async function openClient(id) {
         btn._reason = pick.reason;
       }
       try {
-        const r = await api("/api/admin/bookings/" + btn.dataset.noshow + "/noshow", {method:"POST", body:JSON.stringify({on, reason: btn._reason || ""})});
+        const r = await api("/api/admin/bookings/" + btn.dataset.noshow + "/noshow", {method:"POST", body:JSON.stringify({on, reason: btn._reason || "", excused: !!excuse})});
         if (excuse) {
           await api("/api/premium/admin/clients/" + id + "/booking-charge/" + btn.dataset.noshow + "/remove", {method:"POST", body:JSON.stringify({reason:"Δεν ήρθε — " + excuse})});
           showOk("Σημειώθηκε «Δεν ήρθε» χωρίς χρέωση. Αιτιολογία: " + excuse);

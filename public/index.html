@@ -193,6 +193,7 @@ section.block{padding:clamp(72px,10vw,140px) 0}
 .steps p{color:var(--soft);margin-top:6px;font-size:16px}
 .policy{margin-top:30px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .pol{border-radius:var(--r);padding:22px;background:var(--panel2)}
+.pol:last-child:nth-child(odd){grid-column:1/-1}
 .pol b{display:block;font-family:var(--head);font-size:54px;line-height:.9;font-weight:800;color:var(--blue-hi)}
 .pol span{display:block;margin-top:8px;font-size:15px;color:var(--soft)}
 
@@ -535,6 +536,7 @@ footer{padding:56px 0 40px}
       <div class="policy">
         <div class="pol"><b>2 ώρες</b><span>Οι κρατήσεις κλείνουν 2 ώρες πριν την προπόνηση</span></div>
         <div class="pol"><b>3 ώρες</b><span>Ακύρωση από τον λογαριασμό έως 3 ώρες πριν</span></div>
+        <div class="pol"><b>2 ακυρώσεις</b><span>Χωρίς χρέωση σε κάθε πακέτο. Από την 3η χρεώνεται</span></div>
       </div>
     </div>
     <ol class="steps">
@@ -1138,7 +1140,7 @@ document.getElementById("year").textContent=new Date().getFullYear();
   }
 })();
 </script>
-<script src="/apex-terms.js"></script>
+<script src="/apex-terms.js?v=2"></script>
 <script>if(window.apexTerms)apexTerms.mount(document.getElementById("termsMount"),"acceptTerms");</script>
 <script src="/pwa.js" defer></script>
 </body>

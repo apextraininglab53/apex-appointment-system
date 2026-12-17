@@ -48,6 +48,7 @@
     const manual = r.source === "MANUAL_ATTENDANCE";
     let badge, cls;
     if (r.status === "NO_SHOW") { badge = r.counted ? "Δεν ήρθε · χρεώθηκε" : "Δεν ήρθε"; cls = "late"; }
+    else if (r.status === "LATE_CANCEL" && r.over_limit_cancel) { badge = r.counted ? "Ακύρωση πάνω από όριο · χρεώθηκε" : "Ακύρωση πάνω από όριο"; cls = "late"; }
     else if (r.status === "LATE_CANCEL") { badge = r.counted ? "Αργή ακύρωση · χρεώθηκε" : "Αργή ακύρωση"; cls = "late"; }
     else if (r.status === "UPCOMING") { badge = "Προσεχές"; cls = "up"; }
     else if (r.status === "CANCELLED") { badge = "Ακυρώθηκε"; cls = "cx"; }
@@ -63,7 +64,7 @@
       const hb = Number.isFinite(h) ? (h >= 1 ? ` (${Math.floor(h)} ώρες πριν)` : h > 0 ? ` (${Math.round(h * 60)} λεπτά πριν)` : " (μετά την ώρα)") : "";
       meta.push(`Ακυρώθηκε ${stamp(r.cancelled_at)}${hb}${r.cancelled_by && who[r.cancelled_by] ? " " + who[r.cancelled_by] : ""}`);
     }
-    if (r.charge_removed || r.duplicate_of_manual_attendance_id || r.cancel_reason) meta.push(esc(r.reason || ""));
+    if (r.charge_removed || r.duplicate_of_manual_attendance_id || r.cancel_reason || r.over_limit_cancel) meta.push(esc(r.reason || ""));
     if (r.notes) meta.push(esc(r.notes));
     return `<div class="apk-row"><div><b>${esc(dayLabel(r.date))}${r.time ? " · " + esc(r.time) : ""}</b><div class="apk-m">${esc(r.service || "")}${meta.length ? "<br>" + meta.map(x => x.includes("<") ? x : esc(x)).join("<br>") : ""}</div></div><div class="apk-r"><span class="apk-b ${cls}">${badge}</span>${opts.admin && r.source === "BOOKING" && r.booking_id && (r.status === "NO_SHOW" || r.status === "COMPLETED_BOOKING") ? `<button type="button" class="apk-ns ${r.status === "NO_SHOW" ? "on" : ""}" data-noshow="${esc(r.booking_id)}" data-noshow-to="${r.status === "NO_SHOW" ? 0 : 1}">${r.status === "NO_SHOW" ? "Αναίρεση «Δεν ήρθε»" : "Δεν ήρθε"}</button>` : ""}</div></div>`;
   }
