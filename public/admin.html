@@ -13,6 +13,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Fira+Sans+Extra+Condensed:wght@600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/admin-ui.css?v=2">
 <script src="/apex-picker.js?v=3"></script>
+<script src="/apex-reason.js?v=1"></script>
 <style>
 #bookDialog .dialog-box{max-height:92vh;overflow-y:auto}
 .cl-chosen{display:flex;align-items:center;gap:12px;padding:14px;border-radius:14px;border:1px solid var(--blue);background:#0b1f3d;margin-bottom:16px}
@@ -464,7 +465,7 @@ function renderHistory(){
   const shown=rows.slice(0,state.hLimit);
   $("histOut").innerHTML=shown.map(h=>`<div class="hist" data-cust="${esc(h.name)}" data-phone="${esc(h.phone)}">
       <div class="when">${esc(shortDate(h.date))}<small>${esc(DAYS_S[dow(h.date)]||"")} ${esc(h.time||"")}</small></div>
-      <div class="grow"><b>${esc(h.name)}</b><span class="muted" style="font-size:13px">${esc(h.phone)} · ${svcShort(h.service)}</span></div>
+      <div class="grow"><b>${esc(h.name)}</b><span class="muted" style="font-size:13px">${esc(h.phone)} · ${svcShort(h.service)}</span>${h.cancel_reason?`<span style="font-size:12.5px;color:#ffd9a0;display:block">Αιτιολογία: ${esc(h.cancel_reason)}</span>`:""}</div>
       <div style="text-align:right">${h.action==="CANCELLED"?'<span class="tag err">Ακύρωση</span>':'<span class="tag ok">Κράτηση</span>'}<div class="muted" style="font-size:11px;margin-top:2px">${esc(fmtUTC(h.created_at))}</div></div>
     </div>`).join("")||`<div class="empty">Δεν βρέθηκαν εγγραφές.</div>`;
   $("histMore").classList.toggle("hidden",rows.length<=state.hLimit);
@@ -496,7 +497,8 @@ async function openCustomer(name,phone){
           <span><button type="button" class="sm danger" data-cancel="${Number(a.id)}" data-when="${esc(a.date)}|${esc(a.time)}" data-label="${esc(name)} — ${esc(shortDate(a.date))} ${esc(a.time)}">Ακύρωση</button></span></div>`).join("")||`<div class="muted">Κανένα επόμενο ραντεβού.</div>`}
       </div>
       <div class="card"><h3 style="margin-bottom:6px">Ιστορικό</h3>
-        ${hist.map(h=>`<div class="row"><span><b>${esc(shortDate(h.date))} ${esc(h.time||"")}</b><br><small class="muted">${svcShort(h.service)} · ${esc(fmtUTC(h.created_at))}</small></span>
+        ${hist.map(h=>`<div class="row"><span><b>${esc(shortDate(h.date))} ${esc(h.time||"")}</b><br><small class="muted">${svcShort(h.service)} · ${esc(fmtUTC(h.created_at))}</small>
+          ${h.cancel_reason?`<br><small style="color:#ffd9a0">Αιτιολογία: ${esc(h.cancel_reason)}</small>`:""}</span>
           <span>${h.action==="CANCELLED"?'<span class="tag err">Ακύρωση</span>':'<span class="tag ok">Κράτηση</span>'}</span></div>`).join("")||`<div class="muted">Χωρίς ιστορικό.</div>`}
       </div>`;
   }catch(e){
@@ -513,13 +515,15 @@ function athensMs(d,t){
   return guess-off(guess);
 }
 async function cancelBooking(id,label,btn,when){
-  if(!(await ask(`Να ακυρωθεί το ραντεβού: ${label};`,"Ακύρωση ραντεβού","Ακύρωση")))return;
-  let charge=0;
-  if(when){const [d,t]=when.split("|");const hrs=(athensMs(d,t)-Date.now())/3600000;
-    if(hrs<3)charge=(await ask("Η ακύρωση γίνεται κάτω από 3 ώρες πριν. Να χρεωθεί η προπόνηση στο πακέτο του πελάτη;","Αργή ακύρωση","Ναι, χρέωση"))?1:0;}
+  let late=false;
+  if(when){const [d,t]=when.split("|");late=(athensMs(d,t)-Date.now())/3600000<3;}
+  const r=await apexReason({title:"Ακύρωση ραντεβού",text:label,yes:"Ακύρωση ραντεβού",
+    charge:late?{label:"Να χρεωθεί ως αργή ακύρωση",hint:"Είναι κάτω από 3 ώρες πριν. Άφησέ το ξετσέκαρο μόνο αν ο λόγος είναι σοβαρός."}:null});
+  if(!r)return;
+  const charge=late&&r.charge?1:0;
   if(btn){btn.disabled=true;btn.textContent="...";}
   try{
-    await api("/api/admin/bookings/"+id+"?charge="+charge,{method:"DELETE"});
+    await api("/api/admin/bookings/"+id+"?charge="+charge+"&reason="+encodeURIComponent(r.reason),{method:"DELETE",body:JSON.stringify({reason:r.reason,charge})});
     toast(charge?"Ακυρώθηκε και χρεώνεται ως αργή ακύρωση.":"Το ραντεβού ακυρώθηκε.");
     await refreshAll(true);
     if($("custModal").classList.contains("show")){const n=$("custName").textContent,p=$("custPhone").textContent;openCustomer(n,p);}

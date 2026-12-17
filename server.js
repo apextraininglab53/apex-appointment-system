@@ -1782,6 +1782,8 @@ app.delete(
         `)
         .get(id);
 
+    const cancelReason = apexAdminReason(req);
+    if (booking && !cancelReason) return res.status(400).json({ error: APEX_REASON_ERROR });
 
     if (!booking) {
 
@@ -1847,6 +1849,7 @@ app.delete(
             const wantCharge = String(req.query.charge ?? req.body?.charge ?? "") === "1";
             if (hrs < 3) db.prepare("UPDATE booking_history SET late_charge=? WHERE id=(SELECT MAX(id) FROM booking_history)").run(wantCharge ? 1 : 0);
           }
+          db.prepare("UPDATE booking_history SET cancel_reason=? WHERE id=(SELECT MAX(id) FROM booking_history)").run(cancelReason);
           db.prepare("DELETE FROM booking_noshow WHERE booking_id=?").run(id);
 
 
@@ -1906,6 +1909,8 @@ app.get(
             service,
 
             action,
+
+            cancel_reason,
 
             created_at
 
@@ -2169,6 +2174,8 @@ app.get(
 
             action,
 
+            cancel_reason,
+
             created_at
 
           FROM booking_history
@@ -2400,6 +2407,7 @@ db.exec(`
 try {
   const hc = db.prepare("PRAGMA table_info(booking_history)").all().map(c => c.name);
   if (!hc.includes("late_charge")) db.exec("ALTER TABLE booking_history ADD COLUMN late_charge INTEGER");
+  if (!hc.includes("cancel_reason")) db.exec("ALTER TABLE booking_history ADD COLUMN cancel_reason TEXT");
 } catch (e) {}
 
 function apexIsBlocked(phone) {
@@ -2495,6 +2503,7 @@ app.post("/api/admin/bookings/:id/noshow", admin, (req, res) => {
   const on = !(req.body?.on === false || req.body?.on === 0 || req.body?.on === "0");
   if (on) db.prepare("INSERT OR IGNORE INTO booking_noshow(booking_id) VALUES(?)").run(id);
   else db.prepare("DELETE FROM booking_noshow WHERE booking_id=?").run(id);
+  try { db.prepare("INSERT INTO premium_audit(admin_action,target_type,target_id,details) VALUES(?,?,?,?)").run(on ? "NO_SHOW" : "NO_SHOW_UNDO", "booking", String(id), JSON.stringify({reason: apexAdminReason(req) || null})); } catch (e) {}
   res.json({ok:true, message: on ? "Σημειώθηκε «Δεν ήρθε». Η προπόνηση χρεώνεται." : "Αφαιρέθηκε το «Δεν ήρθε»."});
 });
 
@@ -2510,6 +2519,13 @@ app.get("/api/admin/recent-bookings", admin, (req, res) => {
   `).all(y, today).filter(r => premiumAthensLocalToMs(r.date, r.time) <= now);
   res.json(rows.map(r => ({...r, no_show: !!r.no_show})));
 });
+
+// Admin removals/cancellations need a written serious reason.
+function apexAdminReason(req) {
+  const r = String(req.body?.reason ?? req.query?.reason ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
+  return r.length >= 4 ? r : "";
+}
+const APEX_REASON_ERROR = "Γράψε αιτιολογία (π.χ. «Ασθένεια — ήταν άρρωστη»). Η αφαίρεση γίνεται μόνο για σοβαρό λόγο.";
 
 function premiumEnsureColumn(table, column, definition) {
   const columns = db.prepare(`PRAGMA table_info(${table})`).all();
@@ -2836,6 +2852,7 @@ function premiumBookingUsage(client, subscription, endOverride) {
       service,
       actor,
       late_charge,
+      cancel_reason,
       created_at AS cancelled_at
     FROM booking_history
     WHERE action = 'CANCELLED'
@@ -2845,13 +2862,15 @@ function premiumBookingUsage(client, subscription, endOverride) {
 
   const cancelled = cancelledCandidates.filter(c => sameService(c) && premiumBookingBelongsTo(client, c, clientNames));
 
-  const excludedBookingIds = new Set(
+  const exclusionReason = new Map(
     db.prepare(`
-      SELECT booking_id
+      SELECT booking_id, reason
       FROM premium_booking_charge_exclusions
-      WHERE client_id=? AND active=1
-    `).all(client.id).map(r => Number(r.booking_id))
+      WHERE client_id=? AND active=1 ORDER BY id
+    `).all(client.id).map(r => [Number(r.booking_id), String(r.reason || "").trim()])
   );
+  const excludedBookingIds = new Set(exclusionReason.keys());
+  const why = id => { const r = exclusionReason.get(Number(id)); return r ? ` Αιτιολογία: ${r}` : ""; };
 
   const result = [];
 
@@ -2871,7 +2890,8 @@ function premiumBookingUsage(client, subscription, endOverride) {
         no_show: true,
         counted: !excluded,
         charge_removed: excluded,
-        reason: excluded ? "Δεν ήρθε — η χρέωση αφαιρέθηκε από τον Admin." : "Δεν ήρθε — χρεώνεται."
+        admin_reason: excluded ? exclusionReason.get(Number(b.booking_id)) || "" : "",
+        reason: excluded ? "Δεν ήρθε — χωρίς χρέωση." + why(b.booking_id) : "Δεν ήρθε — χρεώνεται."
       });
       continue;
     }
@@ -2887,8 +2907,9 @@ function premiumBookingUsage(client, subscription, endOverride) {
         status: excluded ? "COMPLETED_BOOKING_CORRECTED" : "COMPLETED_BOOKING",
         counted: !excluded,
         charge_removed: excluded,
+        admin_reason: excluded ? exclusionReason.get(Number(b.booking_id)) || "" : "",
         reason: excluded
-          ? "Η χρέωση αφαιρέθηκε από τον Admin ως λανθασμένη καταχώρηση."
+          ? "Η χρέωση αφαιρέθηκε από το APEX." + why(b.booking_id)
           : "Το ραντεβού πέρασε και δεν ακυρώθηκε."
       });
     } else {
@@ -2921,9 +2942,14 @@ function premiumBookingUsage(client, subscription, endOverride) {
       booked_at: premiumBookedAt(c.booking_id), booked_by: premiumBookedBy(c.booking_id),
       status: Number(c.late_charge) === 1 ? "LATE_CANCEL" : "CANCELLED",
       counted: Number(c.late_charge) === 1 && !excludedBookingIds.has(Number(c.booking_id)),
+      charge_removed: Number(c.late_charge) === 1 && excludedBookingIds.has(Number(c.booking_id)),
       late_cancel: Number(c.late_charge) === 1,
       cancellation_hours_before: Number.isFinite(hoursBefore) ? Number(hoursBefore.toFixed(2)) : null,
-      reason: Number(c.late_charge) === 1 ? "Αργή ακύρωση (κάτω από 3 ώρες) — χρεώνεται." : "Το ραντεβού ακυρώθηκε — δεν χρεώνεται."
+      cancel_reason: c.cancel_reason || "",
+      admin_reason: excludedBookingIds.has(Number(c.booking_id)) ? exclusionReason.get(Number(c.booking_id)) || "" : (c.cancel_reason || ""),
+      reason: (Number(c.late_charge) === 1
+        ? (excludedBookingIds.has(Number(c.booking_id)) ? "Αργή ακύρωση — χωρίς χρέωση." + why(c.booking_id) : "Αργή ακύρωση (κάτω από 3 ώρες) — χρεώνεται.")
+        : "Το ραντεβού ακυρώθηκε — δεν χρεώνεται.") + (c.cancel_reason ? ` Αιτιολογία ακύρωσης: ${c.cancel_reason}` : "")
     });
   }
 
@@ -3061,10 +3087,11 @@ function premiumUsage(clientId, subArg, endOverride) {
     WHERE client_id=? AND attendance_date BETWEEN ? AND ?
     ORDER BY attendance_date DESC, COALESCE(attendance_time,'') DESC, id DESC
   `).all(clientId, sub.start_date, endOverride || sub.end_date);
-  const excludedManualIds = new Set(db.prepare(`
-    SELECT attendance_id FROM premium_manual_charge_exclusions
-    WHERE client_id=? AND active=1
-  `).all(clientId).map(r => Number(r.attendance_id)));
+  const manualExclusionReason = new Map(db.prepare(`
+    SELECT attendance_id, reason FROM premium_manual_charge_exclusions
+    WHERE client_id=? AND active=1 ORDER BY id
+  `).all(clientId).map(r => [Number(r.attendance_id), String(r.reason || "").trim()]));
+  const excludedManualIds = new Set(manualExclusionReason.keys());
 
   // Manual visits count by date in the package that covers them (any service).
   const manualRows = manualRowsRaw.map(r => {
@@ -3081,6 +3108,7 @@ function premiumUsage(clientId, subArg, endOverride) {
       status: excluded ? "MANUAL_ATTENDANCE_CORRECTED" : "ATTENDED_MANUAL",
       counted: !excluded,
       charge_removed: excluded,
+      admin_reason: excluded ? manualExclusionReason.get(Number(r.id)) || "" : "",
       reason: excluded
         ? "Η χρέωση της χειροκίνητης επίσκεψης αφαιρέθηκε από τον Admin."
         : "Χειροκίνητη επίσκεψη — χρεώνεται αμέσως κατά την καταχώριση."
@@ -3107,6 +3135,8 @@ function premiumUsage(clientId, subArg, endOverride) {
     m.walk_in = !hasBooking;
     if (m.walk_in && !m.charge_removed) m.reason = "Ήρθε χωρίς ραντεβού — χρεώθηκε 1 προπόνηση.";
     if (m.walk_in && m.charge_removed) m.reason = "Ήρθε χωρίς ραντεβού — η χρέωση αφαιρέθηκε.";
+    if (!m.walk_in && m.charge_removed) m.reason = "Η χρέωση της επίσκεψης αφαιρέθηκε.";
+    if (m.charge_removed && m.admin_reason) m.reason += ` Αιτιολογία: ${m.admin_reason}`;
     if (!m.walk_in && !m.charge_removed) m.reason = "Ήρθε στο ραντεβού — χρεώθηκε 1 προπόνηση.";
   });
 
@@ -4551,7 +4581,8 @@ app.post("/api/premium/admin/clients/:id/manual-attendance", premiumAdmin, (req,
 app.post("/api/premium/admin/clients/:id/manual-attendance/:attendanceId/charge/remove", premiumAdmin, (req,res) => {
   const clientId = Number(req.params.id);
   const attendanceId = Number(req.params.attendanceId);
-  const reason = String(req.body?.reason || "Λανθασμένη χρέωση χειροκίνητης επίσκεψης").trim();
+  const reason = apexAdminReason(req);
+  if (!reason) return res.status(400).json({error: APEX_REASON_ERROR});
   const visit = db.prepare("SELECT * FROM premium_manual_attendance WHERE id=? AND client_id=?").get(attendanceId, clientId);
   if (!visit) return res.status(404).json({error:"Η χειροκίνητη επίσκεψη δεν βρέθηκε."});
   const current = premiumUsage(clientId).rows.find(r => r.source === "MANUAL_ATTENDANCE" && Number(r.manual_attendance_id) === attendanceId);
@@ -4590,6 +4621,8 @@ app.post("/api/premium/admin/manual-attendance/:id/delete", premiumAdmin, (req,r
   const row = db.prepare("SELECT * FROM premium_manual_attendance WHERE id=?").get(id);
 
   if (!row) return res.status(404).json({error:"Η επίσκεψη δεν βρέθηκε."});
+  const reason = apexAdminReason(req);
+  if (!reason) return res.status(400).json({error: APEX_REASON_ERROR});
 
   db.prepare("DELETE FROM premium_manual_attendance WHERE id=?").run(id);
 
@@ -4600,7 +4633,7 @@ app.post("/api/premium/admin/manual-attendance/:id/delete", premiumAdmin, (req,r
     "DELETE_MANUAL_ATTENDANCE",
     "manual_attendance",
     String(id),
-    JSON.stringify(row)
+    JSON.stringify({...row, reason})
   );
 
   res.json({ok:true,message:"Η επίσκεψη διαγράφηκε."});
@@ -4611,7 +4644,8 @@ app.post("/api/premium/admin/manual-attendance/:id/delete", premiumAdmin, (req,r
 app.post("/api/premium/admin/clients/:id/booking-charge/:bookingId/remove", premiumAdmin, (req,res) => {
   const clientId = Number(req.params.id);
   const bookingId = Number(req.params.bookingId);
-  const reason = String(req.body?.reason || "Λανθασμένη χρέωση από Admin").trim();
+  const reason = apexAdminReason(req);
+  if (!reason) return res.status(400).json({error: APEX_REASON_ERROR});
 
   const client = db.prepare("SELECT id,name FROM premium_clients WHERE id=? AND deleted=0").get(clientId);
   if (!client) return res.status(404).json({error:"Πελάτης δεν βρέθηκε."});

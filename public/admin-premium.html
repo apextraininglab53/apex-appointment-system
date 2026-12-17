@@ -70,8 +70,9 @@
   #detailMessage{top:68px}
 }
 </style>
-<script src="/apex-packages.js?v=5"></script>
+<script src="/apex-packages.js?v=6"></script>
 <script src="/apex-loyalty.js?v=1"></script>
+<script src="/apex-reason.js?v=1"></script>
 </head>
 <body>
 
@@ -844,6 +845,7 @@ async function openClient(id) {
                 ${pill}
                 ${x.source === "BOOKING" && x.counted ? `<button type="button" class="removeBookingCharge sm" data-booking-id="${Number(x.booking_id)}" style="width:auto">Αφαίρεση χρέωσης</button>` : ""}
                 ${x.source === "BOOKING" && x.charge_removed ? `<button type="button" class="restoreBookingCharge sm" data-booking-id="${Number(x.booking_id)}" style="width:auto">Επαναφορά χρέωσης</button>` : ""}
+                ${up && x.source === "BOOKING" && x.booking_id ? `<button type="button" class="cancelUpcoming sm" data-booking-id="${Number(x.booking_id)}" data-when="${esc(x.date)}|${esc(x.time || "")}" data-label="${dShow}${x.time ? " · " + esc(x.time) : ""} · ${esc(x.service || "")}" style="width:auto">Ακύρωση</button>` : ""}
                 ${!x.counted && !up && x.source === "BOOKING" && !x.charge_removed ? `<button type="button" class="addVisitFromBooking sm" data-date="${esc(x.date)}" data-time="${esc(x.time || "")}" data-service="${esc(x.service || "")}" style="width:auto">Προσθήκη επίσκεψης</button>` : ""}
               </div>
             </div>`;
@@ -948,10 +950,21 @@ async function openClient(id) {
     $("detail").querySelectorAll("[data-noshow]").forEach(btn => btn.addEventListener("click", async e => {
       e.preventDefault(); e.stopPropagation();
       const on = btn.dataset.noshowTo === "1";
-      if (on && !(await ask("Να σημειωθεί ότι δεν ήρθε; Η προπόνηση χρεώνεται.", "Δεν ήρθε", "Δεν ήρθε"))) return;
+      let excuse = null;
+      if (on) {
+        const pick = await apexReason({title:"Δεν ήρθε", text:"Γράψε γιατί δεν ήρθε. Κανονικά η προπόνηση χρεώνεται.", yes:"Αποθήκευση",
+          charge:{label:"Να χρεωθεί η προπόνηση", hint:"Ξετσέκαρε μόνο για σοβαρό λόγο (π.χ. ασθένεια) — τότε δεν χρεώνεται.", checked:true}});
+        if (!pick) return;
+        if (!pick.charge) excuse = pick.reason;
+        btn._reason = pick.reason;
+      }
       try {
-        const r = await api("/api/admin/bookings/" + btn.dataset.noshow + "/noshow", {method:"POST", body:JSON.stringify({on})});
-        showOk(r.message); await refresh(); await openClient(id);
+        const r = await api("/api/admin/bookings/" + btn.dataset.noshow + "/noshow", {method:"POST", body:JSON.stringify({on, reason: btn._reason || ""})});
+        if (excuse) {
+          await api("/api/premium/admin/clients/" + id + "/booking-charge/" + btn.dataset.noshow + "/remove", {method:"POST", body:JSON.stringify({reason:"Δεν ήρθε — " + excuse})});
+          showOk("Σημειώθηκε «Δεν ήρθε» χωρίς χρέωση. Αιτιολογία: " + excuse);
+        } else showOk(r.message);
+        await refresh(); await openClient(id);
       } catch(err) { showError(err.message); }
     }));
     $("renewPaidAt").value = localToday();
@@ -965,17 +978,35 @@ async function openClient(id) {
     $("passBtn").onclick = () => setPass(id);
     await loadManualAttendance(id);
 
+    document.querySelectorAll(".cancelUpcoming").forEach(btn => btn.addEventListener("click", async () => {
+      const [dd, tt] = String(btn.dataset.when || "").split("|");
+      const guess = Date.parse(dd + "T" + (tt || "00:00") + ":00Z");
+      const off = (new Date(new Date(guess).toLocaleString("en-US", {timeZone:"Europe/Athens"})) - new Date(new Date(guess).toLocaleString("en-US", {timeZone:"UTC"})));
+      const late = (guess - off - Date.now()) / 3600000 < 3;
+      const pick = await apexReason({title:"Ακύρωση ραντεβού", text:btn.dataset.label, yes:"Ακύρωση ραντεβού",
+        charge: late ? {label:"Να χρεωθεί ως αργή ακύρωση", hint:"Είναι κάτω από 3 ώρες πριν. Ξετσέκαρο μόνο για σοβαρό λόγο."} : null});
+      if (!pick) return;
+      try {
+        btn.disabled = true;
+        const charge = late && pick.charge ? 1 : 0;
+        const r = await api("/api/admin/bookings/" + btn.dataset.bookingId + "?charge=" + charge + "&reason=" + encodeURIComponent(pick.reason), {method:"DELETE", body:JSON.stringify({reason:pick.reason, charge})});
+        showDetailOk(r.message || "Το ραντεβού ακυρώθηκε.");
+        await refresh(); await openClient(id);
+      } catch(e) { showDetailError(e.message); btn.disabled = false; }
+    }));
+
     document.querySelectorAll(".removeBookingCharge").forEach(btn => {
       btn.addEventListener("click", async () => {
         const bookingId = Number(btn.dataset.bookingId);
         if (!bookingId) return;
-        if (!(await ask("Να αφαιρεθεί η χρέωση αυτής της προπόνησης; Το ραντεβού και το ιστορικό θα παραμείνουν."))) return;
+        const pick = await apexReason({title:"Αφαίρεση χρέωσης", text:"Η προπόνηση δεν θα μετρήσει στο πακέτο. Το ραντεβού και το ιστορικό μένουν.", yes:"Αφαίρεση χρέωσης"});
+        if (!pick) return;
         try {
           btn.disabled = true;
           btn.textContent = "ΑΦΑΙΡΕΣΗ...";
           const result = await api("/api/premium/admin/clients/" + id + "/booking-charge/" + bookingId + "/remove", {
             method:"POST",
-            body:JSON.stringify({reason:"Λανθασμένη χρέωση — διορθώθηκε από Admin."})
+            body:JSON.stringify({reason:pick.reason})
           });
           showDetailOk(result.message || "Η χρέωση αφαιρέθηκε.");
           await refresh();
@@ -1111,13 +1142,14 @@ async function loadManualAttendance(id) {
 
 async function correctManualCharge(id, attendanceId, action) {
   const remove = action === "remove";
-  const message = remove
-    ? "Να αφαιρεθεί η χρέωση; Η επίσκεψη και το ιστορικό θα παραμείνουν."
-    : "Να επανέλθει η χρέωση αυτής της χειροκίνητης επίσκεψης;";
-  if (!(await ask(message))) return;
+  let pick = null;
+  if (remove) {
+    pick = await apexReason({title:"Αφαίρεση χρέωσης επίσκεψης", text:"Η επίσκεψη μένει στο ιστορικό αλλά δεν μετράει στο πακέτο.", yes:"Αφαίρεση χρέωσης"});
+    if (!pick) return;
+  } else if (!(await ask("Να επανέλθει η χρέωση αυτής της χειροκίνητης επίσκεψης;"))) return;
   try {
     const url = "/api/premium/admin/clients/" + id + "/manual-attendance/" + attendanceId + "/charge/" + (remove ? "remove" : "restore");
-    const result = await api(url, {method:"POST", body: remove ? JSON.stringify({reason:"Διόρθωση χρέωσης από Admin."}) : undefined});
+    const result = await api(url, {method:"POST", body: remove ? JSON.stringify({reason:pick.reason}) : undefined});
     showDetailOk(result.message || (remove ? "Η χρέωση αφαιρέθηκε." : "Η χρέωση επανήλθε."));
     await refresh();
     await openClient(id);
@@ -1149,9 +1181,10 @@ async function addManualAttendance(id) {
 }
 
 async function deleteManualAttendance(id, attendanceId) {
-  if (!(await ask("Να διαγραφεί αυτή η παρουσία;"))) return;
+  const pick = await apexReason({title:"Διαγραφή επίσκεψης", text:"Η επίσκεψη θα σβηστεί και θα επιστρέψει η προπόνηση στο πακέτο.", yes:"Διαγραφή"});
+  if (!pick) return;
   try {
-    const result = await api("/api/premium/admin/manual-attendance/" + attendanceId + "/delete", {method:"POST"});
+    const result = await api("/api/premium/admin/manual-attendance/" + attendanceId + "/delete", {method:"POST", body:JSON.stringify({reason:pick.reason})});
     showDetailOk(result.message || "Η παρουσία διαγράφηκε.");
     await refresh();
     await openClient(id);
