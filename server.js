@@ -1286,6 +1286,10 @@ app.post(
               throw new Error("Το πακέτο σου δεν επιτρέπει κράτηση σε αυτή την υπηρεσία.");
             }
           }
+          if (!isAdminBooking && member) {
+            const block = apexMemberBookingGuard(member.id, slot.date);
+            if (block) throw new Error(block);
+          }
 
 
           const count =
@@ -3051,6 +3055,31 @@ function premiumUpcomingBookingCount(client) {
   ).length;
 }
 
+// Κράτηση μέλους: μόνο μέσα στις ημερομηνίες του πακέτου και μέχρι τον αριθμό
+// προπονήσεων (ολοκληρωμένες + ήδη κλεισμένες). Ο admin δεν περιορίζεται.
+function apexMemberBookingGuard(clientId, slotDate) {
+  const sub = premiumSubscription(clientId);
+  if (!sub) return null;
+  const dmy = x => String(x || "").split("-").reverse().join("/");
+  const state = premiumState(clientId);
+  if (!state.active) {
+    if (state.reason === "EXPIRED") return "Η κράτηση δεν ολοκληρώθηκε. Το πακέτο σου έχει λήξει.";
+    if (state.reason === "SESSIONS_EXHAUSTED") return "Η κράτηση δεν ολοκληρώθηκε. Έχεις ολοκληρώσει όλες τις προπονήσεις του πακέτου σου.";
+    if (state.reason === "NOT_STARTED") return `Το πακέτο σου ξεκινά στις ${dmy(sub.start_date)}. Μπορείς να κλείσεις ραντεβού από τότε.`;
+    if (state.reason === "DISABLED") return "Ο λογαριασμός σου είναι ανενεργός. Επικοινώνησε με το APEX στο 694 382 0715.";
+    return "Η συνδρομή δεν είναι ενεργή.";
+  }
+  if (slotDate < sub.start_date) return `Το πακέτο σου ξεκινά στις ${dmy(sub.start_date)}. Διάλεξε ημέρα από τότε και μετά.`;
+  if (slotDate > sub.end_date) return `Το πακέτο σου ισχύει έως ${dmy(sub.end_date)}. Για ραντεβού μετά από αυτή την ημέρα χρειάζεται ανανέωση.`;
+  const cap = premiumBookingCapacity(clientId);
+  if (cap.bookable_remaining <= 0) {
+    return cap.reserved > 0
+      ? `Έχεις ήδη κλείσει όλες τις προπονήσεις του πακέτου σου (${cap.limit}: ${cap.used} ${cap.used === 1 ? "έγινε" : "έγιναν"}, ${cap.reserved} ${cap.reserved === 1 ? "κλεισμένη" : "κλεισμένες"}). Για περισσότερες χρειάζεται ανανέωση.`
+      : `Έχεις ολοκληρώσει όλες τις προπονήσεις του πακέτου σου (${cap.limit}). Για νέα κράτηση χρειάζεται ανανέωση.`;
+  }
+  return null;
+}
+
 function premiumBookingCapacity(clientId) {
   const client = db.prepare("SELECT * FROM premium_clients WHERE id=? AND deleted=0").get(clientId);
   const sub = premiumSubscription(clientId);
@@ -3823,11 +3852,9 @@ app.post("/api/premium/booking/book", premiumActiveClientAuth, (req, res) => {
       const state = premiumState(client.id);
       const sub = premiumSubscription(client.id);
 
-      if (state.active && sub) {
-        const capacity = premiumBookingCapacity(client.id);
-        if (capacity.bookable_remaining <= 0) {
-          throw new Error("Δεν υπάρχουν άλλες διαθέσιμες προπονήσεις στο πακέτο σου.");
-        }
+      if (sub) {
+        const block = apexMemberBookingGuard(client.id, slot.date);
+        if (block) throw new Error(block);
       } else {
         const todayTrials = premiumTrialBookingsToday(client.phone);
         if (apexTrialUsed(client.phone)) {

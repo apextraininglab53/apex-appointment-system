@@ -516,14 +516,17 @@ $("serviceSeg").addEventListener("click",e=>{
   if($("bookingService").value===b.dataset.service)return;
   $("bookingService").value=b.dataset.service;syncSeg();loadClientSlots();
 });
+let pkgStart="",pkgEnd="";
 function renderDays(){
   const box=$("days"),cur=$("bookingDate").value,dis=$("bookingDate").disabled;
   box.innerHTML="";
   for(let i=0;i<14;i++){
     const ds=athensToday(i),dt=ymd(ds);
     const b=document.createElement("button");
-    b.type="button";b.disabled=dis;
-    b.className="day"+(ds===cur?" sel":"")+(dt.getUTCDay()===0?" closed":"");
+    const out=(pkgEnd&&ds>pkgEnd)||(pkgStart&&ds<pkgStart);
+    b.type="button";b.disabled=dis||out;
+    if(out)b.title="Εκτός ημερομηνιών του πακέτου σου";
+    b.className="day"+(ds===cur?" sel":"")+(dt.getUTCDay()===0||out?" closed":"");
     b.innerHTML=`<span class="dw">${i===0?"Σήμερα":i===1?"Αύριο":esc(fmt(ds,{weekday:"short"}).replace(".",""))}</span><span class="dn">${dt.getUTCDate()}</span><span class="dm">${esc(fmt(ds,{month:"short"}).replace(".",""))}</span>`;
     b.onclick=()=>{$("bookingDate").value=ds;renderDays();loadClientSlots();};
     box.appendChild(b);
@@ -550,7 +553,20 @@ function setupBooking(d){
     $("slotList").innerHTML="";
     return;
   }
-  access.textContent="Διάλεξε υπηρεσία, ημέρα και ώρα. Τα στοιχεία σου είναι ήδη αποθηκευμένα.";
+  const sub=d?.subscription||{};
+  pkgStart=sub.start_date&&sub.start_date>athensToday()?sub.start_date:"";
+  pkgEnd=sub.end_date||"";
+  const sd=x=>String(x||"").split("-").reverse().join("/");
+  if(sub.limit!=null&&Number(sub.bookable_remaining)<=0){
+    access.textContent=`Έχεις ήδη κλείσει όλες τις προπονήσεις του πακέτου σου (${sub.limit}). Αν ακυρώσεις κάποιο ραντεβού έως 3 ώρες πριν, η προπόνηση επιστρέφει. Για περισσότερες χρειάζεται ανανέωση.`;
+    access.className="access bad";
+    $("bookingControls").classList.add("hidden");
+    date.disabled=true;$("bookingService").disabled=true;
+    $("slotList").innerHTML="";
+    return;
+  }
+  if(pkgEnd&&pkgEnd<date.max)date.max=pkgEnd;
+  access.textContent=`Διάλεξε ημέρα και ώρα. Μπορείς να κλείσεις ακόμα ${Number(sub.bookable_remaining??0)} ${Number(sub.bookable_remaining)===1?"προπόνηση":"προπονήσεις"}${pkgEnd?` έως ${sd(pkgEnd)}`:""}.`;
   access.className="access";
   $("bookingControls").classList.remove("hidden");
   date.disabled=false;$("bookingService").disabled=false;
@@ -558,6 +574,8 @@ function setupBooking(d){
   lockedService=(svc&&[...$("bookingService").options].some(o=>o.value===svc))?svc:"";
   if(lockedService)$("bookingService").value=lockedService;
   if(!date.value||date.value<date.min)date.value=athensToday();
+  if(pkgStart&&date.value<pkgStart)date.value=pkgStart;
+  if(pkgEnd&&date.value>pkgEnd)date.value=pkgEnd;
   syncSeg();renderDays();
 }
 async function loadClientSlots(opts={}){
