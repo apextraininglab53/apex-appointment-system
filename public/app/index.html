@@ -192,6 +192,7 @@ details.rules[open] summary:after{transform:rotate(45deg)}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 </style>
 <script src="/apex-packages.js?v=5"></script>
+<script src="/apex-loyalty.js?v=1"></script>
 <script src="/apex-terms.js"></script>
 </head>
 <body>
@@ -291,6 +292,7 @@ details.rules[open] summary:after{transform:rotate(45deg)}
 
   <section class="sec">
     <h2>Προφίλ</h2>
+    <div id="loyalty" style="margin-bottom:14px"></div>
     <div id="profile"></div>
   </section>
 
@@ -615,6 +617,7 @@ async function loadAccount(opts={}){
   renderUpcoming(upcoming);
   renderNext(upcoming);
   renderHistory(d.booking_history||[]);
+  api("/api/premium/loyalty").then(l=>{if(window.apexLoyaltyCard){$("loyalty").innerHTML=apexLoyaltyCard(l);apexLoyaltyAnimate($("loyalty"));}}).catch(()=>{});
   const wasDisabled=$("bookingDate").disabled;
   setupBooking(d);
   if(!opts.silent||wasDisabled)loadClientSlots(opts);

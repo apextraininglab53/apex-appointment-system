@@ -71,6 +71,7 @@
 }
 </style>
 <script src="/apex-packages.js?v=5"></script>
+<script src="/apex-loyalty.js?v=1"></script>
 </head>
 <body>
 
@@ -125,11 +126,33 @@
     <button type="button" class="tab" data-tab="pExpired" id="expiredMembersBtn">Ληγμένα <span class="count" id="cntExpired">0</span></button>
     <button type="button" class="tab" data-tab="pFinance" id="financeBtn">Ταμείο</button>
     <button type="button" class="tab" data-tab="pPrograms" id="programsBtn">Προγράμματα</button>
+    <button type="button" class="tab" data-tab="pLoyalty" id="loyaltyBtn">Αφοσίωση</button>
   </div>
 
   <section class="card tabpane" id="pClients">
     <p class="muted" style="margin:0 0 12px;font-size:14px">Κάθε φάκελος είναι ένα κινητό. Πάτα τον για να δεις τα ονόματα και μετά άνοιξε την καρτέλα.</p>
     <div id="clients" class="clients"></div>
+  </section>
+
+  <section class="card tabpane hidden" id="pLoyalty">
+    <h3 style="margin-top:0">Βαθμίδες αφοσίωσης</h3>
+    <p class="muted" style="margin:0 0 12px;font-size:14px;line-height:1.5">Η βαθμίδα ανεβαίνει με τις πραγματικές προπονήσεις του πελάτη (ήρθε στο ραντεβού ή επίσκεψη που πέρασες εσύ). «Δεν ήρθε» και αργές ακυρώσεις δεν μετράνε. Ο πελάτης βλέπει τη βαθμίδα του στο προφίλ της εφαρμογής.</p>
+    <div id="lyCounts" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px"></div>
+    <div id="lyTiers"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+      <button type="button" id="lyAdd">+ Βαθμίδα</button>
+      <button type="button" class="primary" id="lySave">Αποθήκευση βαθμίδων</button>
+    </div>
+    <h3 style="margin-top:24px">Κριτικές Google</h3>
+    <p class="muted" style="margin:0 0 10px;font-size:14px;line-height:1.5">Το κουμπί «Κριτικές Google» στο site ανοίγει κατευθείαν τη φόρμα κριτικής. Σύντομος σύνδεσμος: <a href="/review" target="_blank" rel="noopener">apextraininglab.org/review</a></p>
+    <label class="field"><span>Σύνδεσμος κριτικής (αν έχεις δικό σου από το Google Business, βάλ' τον εδώ)</span><input id="lyReview" type="url" placeholder="https://g.page/r/.../review"></label>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+      <button type="button" class="primary" id="lyReviewSave">Αποθήκευση συνδέσμου</button>
+      <button type="button" id="lyReviewReset">Επαναφορά προεπιλογής</button>
+      <a class="btn" href="/review" target="_blank" rel="noopener">Δοκιμή</a>
+    </div>
+    <h3 style="margin-top:24px">Κατάταξη πελατών</h3>
+    <div id="lyBoard"></div>
   </section>
 
   <section class="card tabpane hidden" id="pOwed">
@@ -685,6 +708,7 @@ async function openClient(id) {
         <a class="btn" href="tel:${esc(String(d.client.phone || "").replace(/\D/g, ""))}">Κλήση</a>
         <a class="btn" target="_blank" rel="noopener" href="https://wa.me/${(() => { const x = String(d.client.phone || "").replace(/\D/g, ""); return x.length === 10 ? "30" + x : x; })()}">WhatsApp</a>
       </div>
+      <div id="loyaltyMount" style="margin-bottom:14px"></div>
 
       <div class="card">
         <h3>Συνδρομή</h3>
@@ -871,6 +895,7 @@ async function openClient(id) {
       const first = $("durQuick").querySelector('[data-m="1"]'); if (first) first.classList.add("primary");
       if (d.subscription) $("used").value = d.subscription.used ?? "";
     }
+    api("/api/premium/admin/clients/" + id + "/loyalty").then(l => { if (window.apexLoyaltyCard && $("loyaltyMount")) { $("loyaltyMount").innerHTML = apexLoyaltyCard(l, {admin:true}); apexLoyaltyAnimate($("loyaltyMount")); } }).catch(() => {});
     $("renameBtn").onclick = () => renameClient(id);
     $("emailBtn").onclick = () => saveClientEmail(id);
     $("deleteClientBtn").onclick = () => deleteClient(id);
@@ -1371,6 +1396,53 @@ document.addEventListener("DOMContentLoaded", () => {
       toggleCustomerFolder(head.parentElement);
     }
   });
+});
+
+/* ---------- Αφοσίωση ---------- */
+let lyState = null;
+function lyRow(t, i) {
+  return `<div class="ly-row" style="display:grid;grid-template-columns:1fr 92px;gap:8px;padding:10px 0;border-top:1px solid rgba(22,48,79,.7)">
+    <label class="field" style="margin:0"><span>Όνομα</span><input data-k="name" value="${esc(t.name)}"></label>
+    <label class="field" style="margin:0"><span>Από</span><input data-k="min" type="number" min="0" inputmode="numeric" value="${Number(t.min)}" ${i === 0 ? "readonly" : ""}></label>
+    <label class="field" style="margin:0;grid-column:1/-1"><span>Προνόμιο (προαιρετικά)</span><input data-k="perk" value="${esc(t.perk || "")}" placeholder="π.χ. 1 δωρεάν προπόνηση το μήνα"></label>
+    ${i ? `<button type="button" class="ly-del" style="grid-column:1/-1;width:auto;justify-self:start">Αφαίρεση</button>` : ""}
+  </div>`;
+}
+function lyRenderTiers(tiers) {
+  $("lyTiers").innerHTML = tiers.map(lyRow).join("");
+  $("lyTiers").querySelectorAll(".ly-del").forEach((b) => b.onclick = () => { b.closest(".ly-row").remove(); });
+}
+function lyRead() {
+  return [...$("lyTiers").querySelectorAll(".ly-row")].map(r => ({
+    name: r.querySelector('[data-k="name"]').value, min: Number(r.querySelector('[data-k="min"]').value), perk: r.querySelector('[data-k="perk"]').value
+  }));
+}
+async function loadLoyalty() {
+  try {
+    const d = await api("/api/premium/admin/loyalty-board");
+    lyState = d.settings;
+    lyRenderTiers(d.settings.tiers);
+    $("lyReview").value = d.settings.review_url === d.settings.default_review_url ? "" : d.settings.review_url;
+    $("lyCounts").innerHTML = d.counts.map(c => `<span class="pay-tag" style="margin:0;font-family:inherit;letter-spacing:.02em;background:#0b1d33;border:1px solid #21426a;color:#c9d3df">${esc(c.name)} <b style="color:#fff">${c.count}</b></span>`).join("");
+    $("lyBoard").innerHTML = d.rows.length ? d.rows.slice(0, 100).map((r, i) => `
+      <div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid rgba(22,48,79,.7);cursor:pointer" onclick="openClient(${Number(r.id)})">
+        <b style="width:26px;text-align:right;color:#8fa3bf">${i + 1}</b>
+        <div style="flex:1;min-width:0"><b>${esc(r.name)}</b><div class="muted" style="font-size:12.5px">${esc(r.tier.name)}${r.next ? ` · ακόμα ${r.next.remaining} για ${esc(r.next.name)}` : " · κορυφή"}</div></div>
+        <b style="font-size:20px">${r.visits}</b>
+      </div>`).join("") : `<p class="muted">Δεν υπάρχουν ακόμα προπονήσεις.</p>`;
+  } catch (e) { showError(e.message); }
+}
+async function saveLoyalty(body, msg) {
+  try { const r = await api("/api/premium/admin/loyalty-settings", {method:"POST", body:JSON.stringify(body)}); showOk(msg || r.message); await loadLoyalty(); }
+  catch (e) { showError(e.message); }
+}
+document.addEventListener("DOMContentLoaded", () => {
+  if (!$("loyaltyBtn")) return;
+  $("loyaltyBtn").addEventListener("click", loadLoyalty);
+  $("lyAdd").onclick = () => { const t = lyRead(); const last = t[t.length - 1]; t.push({name: "", min: (last ? last.min : 0) + 20, perk: ""}); lyRenderTiers(t); };
+  $("lySave").onclick = () => saveLoyalty({tiers: lyRead()}, "Οι βαθμίδες αποθηκεύτηκαν.");
+  $("lyReviewSave").onclick = () => saveLoyalty({review_url: $("lyReview").value.trim()}, "Ο σύνδεσμος αποθηκεύτηκε.");
+  $("lyReviewReset").onclick = () => saveLoyalty({review_url: ""}, "Επανήλθε ο αρχικός σύνδεσμος.");
 });
 </script>
 </body>
