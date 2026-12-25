@@ -61,10 +61,25 @@
 .quick button{min-height:36px;padding:6px 12px;font-size:13px}
 #detailMessage{position:sticky;top:76px;z-index:2}
 #pageError{display:none}
+.ms-aud,.ms-tpl{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.ms-aud button.active{background:var(--blue);border-color:var(--blue);color:#fff}
+.ms-list{max-height:300px;overflow-y:auto;border:1px solid var(--edge);border-radius:12px;margin-top:8px;background:var(--bg2)}
+.ms-p{display:flex;align-items:center;gap:12px;padding:10px 14px;cursor:pointer}
+.ms-p+.ms-p,.ms-r{border-top:1px solid var(--edge)}
+.ms-p input{width:22px;height:22px;min-height:0;flex:none}
+.ms-p small{display:block;color:var(--muted)}
+.ms-r{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0}
+.ms-r>div:first-child{min-width:0;overflow-wrap:anywhere}
+.ms-b{display:flex;gap:6px;flex:none}
+.ms-r .tag.ok{padding:4px 10px;margin:2px 4px 2px 0;border-radius:999px}
+.ms-p input,#msEmail{accent-color:var(--blue)}
 @media(max-width:760px){
   .toolbar{grid-template-columns:1.4fr 1fr 1fr}
   .toolbar>input{grid-column:1/-1}
   .clients{grid-template-columns:1fr}
+  .ms-aud{display:grid;grid-template-columns:1fr 1fr}
+  .ms-r{flex-wrap:wrap}
+  .ms-b{width:100%}.ms-b .btn{flex:1}
   .sub-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .sheet .row{flex-wrap:wrap}
   #detailMessage{top:68px}
@@ -128,11 +143,39 @@
     <button type="button" class="tab" data-tab="pFinance" id="financeBtn">Ταμείο</button>
     <button type="button" class="tab" data-tab="pPrograms" id="programsBtn">Προγράμματα</button>
     <button type="button" class="tab" data-tab="pLoyalty" id="loyaltyBtn">Αφοσίωση</button>
+    <button type="button" class="tab" data-tab="pMessages" id="messagesBtn">Μηνύματα</button>
   </div>
 
   <section class="card tabpane" id="pClients">
     <p class="muted" style="margin:0 0 12px;font-size:14px">Κάθε φάκελος είναι ένα κινητό. Πάτα τον για να δεις τα ονόματα και μετά άνοιξε την καρτέλα.</p>
     <div id="clients" class="clients"></div>
+  </section>
+
+  <section class="tabpane hidden" id="pMessages">
+    <div class="card">
+      <h3>Νέο μήνυμα</h3>
+      <p class="muted" style="margin:8px 0 14px;font-size:14px">Μπαίνει στην εφαρμογή του πελάτη. Στέλνεται και ειδοποίηση στο κινητό ή email σε όσους τα έχουν ενεργά.</p>
+      <span class="label">Σε ποιους</span>
+      <div class="ms-aud" id="msAud">
+        <button type="button" class="active" data-aud="all" aria-pressed="true">Όλοι</button>
+        <button type="button" data-aud="active" aria-pressed="false">Ενεργά μέλη</button>
+        <button type="button" data-aud="expired" aria-pressed="false">Ληγμένα</button>
+        <button type="button" data-aud="pick" aria-pressed="false">Επιλογή</button>
+      </div>
+      <div id="msPick" class="hidden" style="margin-top:10px">
+        <input id="msFind" type="search" placeholder="Όνομα ή τηλέφωνο" aria-label="Αναζήτηση πελάτη">
+        <div id="msList" class="ms-list"></div>
+      </div>
+      <div style="margin-top:16px"><span class="label">Έτοιμα κείμενα</span><div class="ms-tpl" id="msTpl"></div></div>
+      <label class="field" style="margin-top:16px"><span>Τίτλος</span><input id="msTitle" maxlength="80" autocomplete="off"></label>
+      <label class="field" style="margin-top:12px"><span>Μήνυμα</span><textarea id="msBody" rows="7" maxlength="1500" style="resize:vertical"></textarea></label>
+      <div class="muted" id="msCount" style="text-align:right;font-size:12.5px;margin-top:4px">0 / 1500</div>
+      <label style="display:flex;align-items:center;gap:10px;margin-top:6px"><input id="msEmail" type="checkbox" style="width:22px;height:22px;min-height:0;flex:none"><span id="msEmailNote">Στείλε και με email</span></label>
+      <div class="notice" id="msReach"></div>
+      <button type="button" class="primary block" id="msSend">Αποστολή</button>
+    </div>
+    <div class="card hidden" id="msResult" style="scroll-margin-top:80px"></div>
+    <div class="card"><h3 style="margin-bottom:12px">Απεσταλμένα</h3><div id="msHistory" class="list"></div></div>
   </section>
 
   <section class="card tabpane hidden" id="pLoyalty">
@@ -709,6 +752,7 @@ async function openClient(id) {
         <a class="btn" href="tel:${esc(String(d.client.phone || "").replace(/\D/g, ""))}">Κλήση</a>
         <a class="btn" target="_blank" rel="noopener" href="https://wa.me/${(() => { const x = String(d.client.phone || "").replace(/\D/g, ""); return x.length === 10 ? "30" + x : x; })()}">WhatsApp</a>
       </div>
+      <button type="button" class="block" style="margin-bottom:14px" onclick="apexMessageTo(${Number(d.client.id)})">Στείλε μήνυμα</button>
       <div id="loyaltyMount" style="margin-bottom:14px"></div>
 
       <div class="card">
@@ -1480,5 +1524,6 @@ document.addEventListener("DOMContentLoaded", () => {
   $("lyReviewReset").onclick = () => saveLoyalty({review_url: ""}, "Επανήλθε ο αρχικός σύνδεσμος.");
 });
 </script>
+<script src="/apex-messages.js?v=1"></script>
 </body>
 </html>

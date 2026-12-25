@@ -119,13 +119,13 @@ APEX Training Lab · Λεωφόρος Ικάρου 97, Ηράκλειο · 694 3
     return true;
   }
 
-  async function sendPush(phoneKey, payload) {
+  async function sendPush(phoneKey, payload, ttl = 6 * 3600) {
     if (!webpush) return 0;
     const subs = db.prepare("SELECT * FROM push_subscriptions WHERE phone_key=?").all(phoneKey);
     let ok = 0;
     for (const s of subs) {
       try {
-        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload), { TTL: 6 * 3600, urgency: "high" });
+        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload), { TTL: ttl, urgency: "high" });
         ok++;
       } catch (e) {
         if (e.statusCode === 404 || e.statusCode === 410) db.prepare("DELETE FROM push_subscriptions WHERE id=?").run(s.id);
@@ -502,5 +502,5 @@ APEX Training Lab · Λεωφόρος Ικάρου 97, Ηράκλειο · 694 3
     res.json({ ok: n > 0, devices: n });
   });
 
-  return { runReminders, runSubscriptionAlerts, upcomingFor };
+  return { runReminders, runSubscriptionAlerts, upcomingFor, sendPush, sendEmail, emailHtml, emailReady, contactEmail, validEmail, unsubUrl, esc };
 };

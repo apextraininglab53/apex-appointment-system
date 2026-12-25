@@ -4922,7 +4922,8 @@ setInterval(autoBackup, 6 * 60 * 60 * 1000).unref();
    ΥΠΕΝΘΥΜΙΣΕΙΣ: ειδοποίηση κινητού + email (δωρεάν)
 ========================================================= */
 require("./loyalty")({ app, db, premiumAdmin, premiumClientAuth, premiumPackagesHistory, premiumTodayString });
-require("./reminders")({ app, db, admin, premiumClientAuth, normalizePhone, athensLocalToMs: premiumAthensLocalToMs, premiumState });
+const apexNotify = require("./reminders")({ app, db, admin, premiumClientAuth, normalizePhone, athensLocalToMs: premiumAthensLocalToMs, premiumState });
+require("./messages")({ app, db, premiumAdmin, premiumClientAuth, normalizePhone, notify: apexNotify });
 
 app.get("/admin-premium.html", (req,res) => {
   res.sendFile(path.join(__dirname,"public","admin-premium.html"));

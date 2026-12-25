@@ -170,6 +170,14 @@ details.rules[open] summary:after{transform:rotate(45deg)}
 .rules-list li{display:flex;gap:10px}
 .rules-list li:before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--blue-hi);margin-top:8px}
 
+/* μηνύματα */
+.msg-new{background:var(--panel);border:2px solid var(--blue);border-radius:22px;padding:20px;margin-bottom:12px}
+.msg-new h2{font-family:var(--head);font-weight:800;font-size:28px;line-height:1.05}
+.msg-text{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--soft);margin-top:8px;font-size:15.5px}
+.msg-date{color:var(--muted);font-size:13.5px;margin-top:4px}
+.msg-new .btn{margin-top:16px;min-height:48px}
+.msg-item{padding:14px 0}.msg-item+.msg-item{border-top:2px solid var(--bg2)}
+
 /* modal + toast */
 .modal{position:fixed;inset:0;z-index:90;background:rgba(1,5,11,.72);display:flex;align-items:flex-end;justify-content:center;padding:16px;opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}
 .modal.show{opacity:1;visibility:visible}
@@ -234,6 +242,8 @@ details.rules[open] summary:after{transform:rotate(45deg)}
     <p id="lastSync">Τα στοιχεία ενημερώνονται αυτόματα.</p>
   </div>
 
+  <div id="newMsg"></div>
+
   <div class="next fade">
     <svg class="a" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L96 96 H80 L50 34 L20 96 H4 Z" fill="#fff"/></svg>
     <div class="lbl">Το επόμενο ραντεβού μου</div>
@@ -271,6 +281,11 @@ details.rules[open] summary:after{transform:rotate(45deg)}
     <div id="upcomingList"></div>
   </section>
 
+  <section class="sec hidden" id="messages" style="scroll-margin-top:12px">
+    <h2>Μηνύματα <small id="msgCount"></small></h2>
+    <div id="msgList"></div>
+  </section>
+
   <details class="rules">
     <summary>Κανόνες APEX</summary>
     <ul class="rules-list">
@@ -303,7 +318,7 @@ details.rules[open] summary:after{transform:rotate(45deg)}
 
   <section class="sec" id="remindSec">
     <h2>Υπενθυμίσεις</h2>
-    <p style="margin:0 0 14px;color:var(--soft);font-size:14px;line-height:1.5">Δωρεάν υπενθύμιση μία μέρα πριν από κάθε ραντεβού και ειδοποίηση όταν σου μένει 1 προπόνηση ή λήγει η συνδρομή σου.</p>
+    <p style="margin:0 0 14px;color:var(--soft);font-size:14px;line-height:1.5">Δωρεάν υπενθύμιση μία μέρα πριν από κάθε ραντεβού και ειδοποίηση όταν σου μένει 1 προπόνηση ή λήγει η συνδρομή σου. Εδώ έρχονται και τα μηνύματα από το APEX.</p>
     <button id="pmPush" class="btn btn-blue" type="button">Ειδοποίηση στο κινητό</button>
     <div id="pmMailWrap" style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap">
       <input id="pmEmail" type="email" inputmode="email" autocomplete="email" placeholder="Email (προαιρετικά)" style="flex:1 1 200px">
@@ -646,6 +661,30 @@ window.bookClientSlot=bookClientSlot;
 $("bookingDate").addEventListener("change",()=>{const d=$("bookingDate");if(d.value&&d.value<d.min)d.value=d.min;renderDays();loadClientSlots();});
 $("bookingService").addEventListener("change",()=>{syncSeg();loadClientSlots();});
 
+/* ---------- μηνύματα από το APEX ---------- */
+let msgSig="",msgJump=location.hash==="#messages";
+async function loadMessages(){
+  const rows=await api("/api/premium/messages");
+  const sig=JSON.stringify(rows);
+  if(sig!==msgSig){
+    msgSig=sig;
+    const d=t=>new Intl.DateTimeFormat("el-GR",{timeZone:"Europe/Athens",day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"}).format(new Date(String(t).replace(" ","T")+"Z"));
+    const isNew=rows.filter(m=>!m.read_at),old=rows.filter(m=>m.read_at);
+    $("newMsg").innerHTML=isNew.map(m=>`<div class="msg-new"><div class="msg-date" style="margin:0 0 6px">Νέο μήνυμα από το APEX · ${esc(d(m.created_at))}</div><h2>${esc(m.title)}</h2><div class="msg-text">${esc(m.body)}</div><button class="btn btn-blue" type="button" data-read="${Number(m.id)}">Το διάβασα</button></div>`).join("");
+    $("messages").classList.toggle("hidden",!old.length);
+    $("msgCount").textContent=old.length||"";
+    $("msgList").innerHTML=old.map(m=>`<div class="msg-item"><b>${esc(m.title)}</b><div class="msg-date">${esc(d(m.created_at))}</div><div class="msg-text">${esc(m.body)}</div></div>`).join("");
+  }
+  if(msgJump&&rows.length){msgJump=false;setTimeout(()=>($("newMsg").firstElementChild||$("messages")).scrollIntoView({behavior:"smooth",block:"start"}),250);}
+}
+$("newMsg").addEventListener("click",async e=>{
+  const b=e.target.closest("[data-read]");if(!b)return;
+  b.disabled=true;
+  try{await api(`/api/premium/messages/${b.dataset.read}/read`,{method:"POST"});await loadMessages();}
+  catch(x){b.disabled=false;toast(x.message,true);}
+});
+window.addEventListener("hashchange",()=>{if(location.hash==="#messages"){msgJump=true;loadMessages().catch(()=>{});}});
+
 /* ---------- load ---------- */
 async function loadAccount(opts={}){
   const d=await api("/api/premium/me");
@@ -653,6 +692,7 @@ async function loadAccount(opts={}){
   const upcoming=Array.isArray(d.upcoming_bookings)?d.upcoming_bookings:[];
   renderProfile(d.client||{});
   if(window.pmRemindInit)window.pmRemindInit();
+  loadMessages().catch(()=>{});
   renderSubscription(d);
   renderUpcoming(upcoming);
   renderNext(upcoming);
