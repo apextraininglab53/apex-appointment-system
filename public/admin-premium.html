@@ -61,6 +61,7 @@
 .quick button{min-height:36px;padding:6px 12px;font-size:13px}
 #detailMessage{position:sticky;top:76px;z-index:2}
 #pageError{display:none}
+#msResult .notice{overflow-wrap:anywhere}
 .ms-aud,.ms-tpl{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .ms-aud button.active{background:var(--blue);border-color:var(--blue);color:#fff}
 .ms-list{max-height:300px;overflow-y:auto;border:1px solid var(--edge);border-radius:12px;margin-top:8px;background:var(--bg2)}
@@ -175,6 +176,23 @@
       <button type="button" class="primary block" id="msSend">Αποστολή</button>
     </div>
     <div class="card hidden" id="msResult" style="scroll-margin-top:80px"></div>
+    <div class="card" id="vbCard">
+      <h3>Ομάδα Viber</h3>
+      <p class="muted" style="margin:8px 0 12px;font-size:14px">Το Viber δεν αφήνει κανένα site να φτιάξει ομάδα. Τη φτιάχνεις μία φορά στο κινητό σου και μετά στέλνεις από εδώ.</p>
+      <ol style="margin:0 0 12px;padding-left:20px;font-size:14px;display:grid;gap:6px">
+        <li>Στο Viber πάτα νέα συνομιλία και φτιάξε <b>κανάλι</b> (γράφεις μόνο εσύ και οι πελάτες δεν βλέπουν ο ένας τον άλλον) ή <b>ομάδα</b> (έως 250 άτομα, γράφουν όλοι και φαίνονται τα κινητά τους).</li>
+        <li>Αντέγραψε τον σύνδεσμο πρόσκλησης και βάλ' τον εδώ.</li>
+        <li>Στείλε την πρόσκληση στους πελάτες.</li>
+      </ol>
+      <label class="field"><span>Σύνδεσμος πρόσκλησης</span><input id="vbUrl" type="url" placeholder="https://invite.viber.com/..." autocomplete="off"></label>
+      <div class="cols" style="margin-top:10px">
+        <button type="button" class="primary" id="vbSave">Αποθήκευση συνδέσμου</button>
+        <button type="button" id="vbInvite">Πρόσκληση στους πελάτες</button>
+        <a class="btn" id="vbOpen" target="_blank" rel="noopener">Άνοιγμα ομάδας</a>
+        <button type="button" id="vbVcf">Επαφές για το κινητό</button>
+      </div>
+      <p class="muted" style="margin:8px 0 0;font-size:13px">Οι «Επαφές για το κινητό» κατεβάζουν όσους έχεις διαλέξει στο «Σε ποιους», για να τους βρίσκεις στο Viber με το όνομά τους.</p>
+    </div>
     <div class="card"><h3 style="margin-bottom:12px">Απεσταλμένα</h3><div id="msHistory" class="list"></div></div>
   </section>
 
@@ -751,8 +769,9 @@ async function openClient(id) {
       <div class="cols keep2" style="margin-bottom:14px">
         <a class="btn" href="tel:${esc(String(d.client.phone || "").replace(/\D/g, ""))}">Κλήση</a>
         <a class="btn" target="_blank" rel="noopener" href="https://wa.me/${(() => { const x = String(d.client.phone || "").replace(/\D/g, ""); return x.length === 10 ? "30" + x : x; })()}">WhatsApp</a>
+        <a class="btn" href="viber://chat?number=%2B${(() => { const x = String(d.client.phone || "").replace(/\D/g, ""); return x.length === 10 ? "30" + x : x; })()}">Viber</a>
+        <button type="button" onclick="apexMessageTo(${Number(d.client.id)})">Στείλε μήνυμα</button>
       </div>
-      <button type="button" class="block" style="margin-bottom:14px" onclick="apexMessageTo(${Number(d.client.id)})">Στείλε μήνυμα</button>
       <div id="loyaltyMount" style="margin-bottom:14px"></div>
 
       <div class="card">
@@ -1524,6 +1543,6 @@ document.addEventListener("DOMContentLoaded", () => {
   $("lyReviewReset").onclick = () => saveLoyalty({review_url: ""}, "Επανήλθε ο αρχικός σύνδεσμος.");
 });
 </script>
-<script src="/apex-messages.js?v=1"></script>
+<script src="/apex-messages.js?v=2"></script>
 </body>
 </html>

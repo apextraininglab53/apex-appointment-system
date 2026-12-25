@@ -66,7 +66,7 @@ module.exports = function setupMessages({ app, db, premiumAdmin, premiumClientAu
         if (r.email_state === "pending") {
           set(r, "email_state", "sending");
           try {
-            const lines = r.body.split(/\n+/).filter(x => x.trim()).map(notify.esc);
+            const lines = r.body.split(/\n+/).filter(x => x.trim()).map(x => notify.esc(x).replace(/https:\/\/[^\s<]+/g, u => `<a href="${u}" style="color:#7fb0ff">${u}</a>`));
             await notify.sendEmail(r.email, r.name, `${r.title} · APEX Training Lab`, notify.emailHtml({ title: r.title, lines, name: r.name, unsubUrl: notify.unsubUrl(r.phone_key) }), `${r.title}\n\n${r.body}\n\nAPEX Training Lab · 694 382 0715`);
             set(r, "email_state", "sent");
           } catch (e) { set(r, "email_state", "failed", String(e.message).slice(0, 200)); console.error("[messages] email:", e.message); }
@@ -78,6 +78,7 @@ module.exports = function setupMessages({ app, db, premiumAdmin, premiumClientAu
   setTimeout(work, 15000).unref();
 
   /* ---------- διαχειριστής ---------- */
+  const viberGroup = () => db.prepare("SELECT value FROM app_settings WHERE key='viber_group_url'").get()?.value || "";
   function view(id) {
     const m = db.prepare("SELECT id,title,body,audience,created_at FROM admin_messages WHERE id=? AND deleted=0").get(id);
     if (!m) return null;
@@ -106,7 +107,13 @@ module.exports = function setupMessages({ app, db, premiumAdmin, premiumClientAu
       reach[c.id] = { app: !!c.password_hash, push: devices.has(normalizePhone(c.phone)), email: !!emailFor(c) };
     const history = db.prepare("SELECT id FROM admin_messages WHERE deleted=0 ORDER BY id DESC LIMIT 40").all()
       .map(r => { const { rows, ...rest } = view(r.id); return { ...rest, first: rows[0]?.name || "" }; });
-    res.json({ emailReady: notify.emailReady(), reach, history });
+    res.json({ emailReady: notify.emailReady(), viberGroup: viberGroup(), reach, history });
+  });
+  app.post("/api/premium/admin/viber-group", premiumAdmin, (req, res) => {
+    const u = String(req.body?.url || "").trim();
+    if (u && (u.length > 500 || !/^https:\/\/([a-z0-9-]+\.)*(viber\.com|viber\.me)\/[^\s"'<>]+$/i.test(u))) return res.status(400).json({ error: "Βάλε τον σύνδεσμο πρόσκλησης από το Viber. Ξεκινάει με https://invite.viber.com/" });
+    db.prepare("INSERT INTO app_settings(key,value) VALUES('viber_group_url',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(u);
+    res.json({ ok: true, url: u });
   });
 
   app.get("/api/premium/admin/messages/:id", premiumAdmin, (req, res) => {

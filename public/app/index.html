@@ -662,6 +662,7 @@ $("bookingDate").addEventListener("change",()=>{const d=$("bookingDate");if(d.va
 $("bookingService").addEventListener("change",()=>{syncSeg();loadClientSlots();});
 
 /* ---------- μηνύματα από το APEX ---------- */
+const msgHtml=t=>esc(t).replace(/https:\/\/[^\s<]+/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
 let msgSig="",msgJump=location.hash==="#messages";
 async function loadMessages(){
   const rows=await api("/api/premium/messages");
@@ -670,10 +671,10 @@ async function loadMessages(){
     msgSig=sig;
     const d=t=>new Intl.DateTimeFormat("el-GR",{timeZone:"Europe/Athens",day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"}).format(new Date(String(t).replace(" ","T")+"Z"));
     const isNew=rows.filter(m=>!m.read_at),old=rows.filter(m=>m.read_at);
-    $("newMsg").innerHTML=isNew.map(m=>`<div class="msg-new"><div class="msg-date" style="margin:0 0 6px">Νέο μήνυμα από το APEX · ${esc(d(m.created_at))}</div><h2>${esc(m.title)}</h2><div class="msg-text">${esc(m.body)}</div><button class="btn btn-blue" type="button" data-read="${Number(m.id)}">Το διάβασα</button></div>`).join("");
+    $("newMsg").innerHTML=isNew.map(m=>`<div class="msg-new"><div class="msg-date" style="margin:0 0 6px">Νέο μήνυμα από το APEX · ${esc(d(m.created_at))}</div><h2>${esc(m.title)}</h2><div class="msg-text">${msgHtml(m.body)}</div><button class="btn btn-blue" type="button" data-read="${Number(m.id)}">Το διάβασα</button></div>`).join("");
     $("messages").classList.toggle("hidden",!old.length);
     $("msgCount").textContent=old.length||"";
-    $("msgList").innerHTML=old.map(m=>`<div class="msg-item"><b>${esc(m.title)}</b><div class="msg-date">${esc(d(m.created_at))}</div><div class="msg-text">${esc(m.body)}</div></div>`).join("");
+    $("msgList").innerHTML=old.map(m=>`<div class="msg-item"><b>${esc(m.title)}</b><div class="msg-date">${esc(d(m.created_at))}</div><div class="msg-text">${msgHtml(m.body)}</div></div>`).join("");
   }
   if(msgJump&&rows.length){msgJump=false;setTimeout(()=>($("newMsg").firstElementChild||$("messages")).scrollIntoView({behavior:"smooth",block:"start"}),250);}
 }
